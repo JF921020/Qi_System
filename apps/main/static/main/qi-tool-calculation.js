@@ -134,7 +134,8 @@ function triggerCalc() {
     }
 }
 
-// 「新增歷史數據」頁會讀取這份快照，預先填入目前的電池與線圈規格（同一瀏覽器分頁內有效）。
+// 「💾 紀錄到歷史數據」視窗以最後一次成功計算的快照預先填入電池、線圈規格與線圈效率。
+var lastHistorySnapshot = null;
 function rememberHistoryPrefill(result) {
     const round = (value, digits) => Number.isFinite(value) ? Number(value.toFixed(digits)) : null;
     const positive = (value, digits) => value > 0 ? round(value, digits) : null;  // 0 不是有效的電池規格，留給使用者填
@@ -146,9 +147,9 @@ function rememberHistoryPrefill(result) {
         shield: 'NCS（奈米晶）',
         size: Number.isFinite(state.coilX) && Number.isFinite(state.coilY) ? `${state.coilX.toFixed(1)}×${state.coilY.toFixed(1)}mm` : '',
         ls_uh: round(state.rxL, 3), q_value: round(result.qVal, 2), dcr_mohm: round(state.rxR, 3),
+        coil_eff_pct: round(result.coilEff, 2),
     };
-    try { sessionStorage.setItem('qi-tool:history-prefill', JSON.stringify(snapshot)); }
-    catch { /* 儲存不可用時，新增頁維持空白。 */ }
+    lastHistorySnapshot = snapshot;
 }
 
 function renderCalculation(result, input) {

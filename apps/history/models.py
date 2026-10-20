@@ -13,6 +13,7 @@ NUMERIC_FIELDS = (
     ("ls_uh", "Ls (μH)", 0, 100_000, False),
     ("q_value", "Q 值", 0, 100_000, False),
     ("dcr_mohm", "DCR (mΩ)", 0, 1_000_000, False),
+    ("coil_eff_pct", "線圈效率 (%)", 0, 100, False),
 )
 
 
@@ -32,6 +33,7 @@ class HistoryRecord(models.Model):
     ls_uh = models.FloatField("Ls (μH)", null=True, blank=True)
     q_value = models.FloatField("Q 值", null=True, blank=True)
     dcr_mohm = models.FloatField("DCR (mΩ)", null=True, blank=True)
+    coil_eff_pct = models.FloatField("線圈效率 (%)", null=True, blank=True)
     coil_type = models.CharField("線圈 Type（繞線類型）", max_length=120, blank=True)
     size = models.CharField("尺寸 / 面積", max_length=120, blank=True)
     notes = models.TextField("備註", max_length=2000, blank=True)

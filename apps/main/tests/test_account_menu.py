@@ -21,9 +21,8 @@ class AccountMenuTests(TestCase):
                 response = self.client.get(url, follow=True)
                 self.assertContains(response, 'class="account-menu"', count=1)
                 panel = response.content.decode().split('<nav class="account-panel"', 1)[1].split('</nav>', 1)[0]
-                is_manager = bool(user and user.is_staff)
-                self.assertEqual(panel.count('<a '), 3 if is_manager else 2)
-                self.assertEqual(reverse("history:list") in panel, is_manager)
+                self.assertEqual(panel.count('<a '), 2)
+                self.assertNotIn("歷史數據管理", panel)
                 self.assertIn(reverse("ICmanage:ic-home"), panel)
                 self.assertIn(reverse("main:account-settings"), panel)
                 self.assertNotIn("登出", panel)

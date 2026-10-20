@@ -445,3 +445,30 @@
         .hist-data-tag.local { background: #fef3c7; color: #b45309; }
         .hcoil-addbtn.disabled-guest { border-style: solid; border-color: #e2e8f0; color: #cbd5e1; cursor: not-allowed; }
         .hcoil-thumb-del.hidden-guest { display: none; }
+
+        /* 紀錄到歷史數據（主頁按鈕與彈出視窗） */
+        .btn-calc.btn-record { margin-top: 8px; background: #0f766e; }
+        .btn-calc.btn-record:hover { background: #115e59; }
+        .hist-modal-content { width: 820px; }
+        .hist-form { padding: 14px 18px; overflow-y: auto; }
+        .hist-modal-hint { margin: 0 0 10px; font-size: 0.82em; color: #475569; }
+        .hist-form-message { margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; background: #fdecea; color: #b91c1c; font-size: 0.85em; }
+        .hist-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+        .hist-form-field { display: flex; flex-direction: column; gap: 3px; font-size: 0.82em; }
+        .hist-form-field.wide { grid-column: 1 / -1; }
+        .hist-form-field label { font-weight: 700; color: #334155; }
+        .hist-form-field .required { color: var(--danger); }
+        .hist-form-field input, .hist-form-field select, .hist-form-field textarea { padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 4px; font: inherit; }
+        .hist-form-field small { color: #64748b; }
+        .hist-form-field .hist-field-error { color: #b91c1c; font-weight: 700; }
+        .hist-form-field.invalid input, .hist-form-field.invalid select { border-color: var(--danger); }
+        .hist-existing-images { margin-top: 12px; }
+        .hist-existing-image-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+        .hist-existing-image-list figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .hist-existing-image-list img { width: 90px; height: 90px; object-fit: cover; border: 1px solid var(--border-color); border-radius: 6px; }
+        /* 欄位多時捲動表單，儲存／取消固定在視窗底部 */
+        .hist-form-actions { position: sticky; bottom: -14px; display: flex; align-items: center; gap: 8px; margin: 14px -18px -14px; padding: 10px 18px; background: #fff; border-top: 1px solid var(--border-color); }
+        .hist-form-actions .spacer { flex: 1; }
+        .hist-notice { margin: 0 0 8px; padding: 8px 12px; border-radius: 6px; background: #ecfdf5; color: #047857; font-size: 0.85em; font-weight: 700; }
+        .hist-notice.error { background: #fdecea; color: #b91c1c; }
+        @media (max-width: 640px) { .hist-form-grid { grid-template-columns: 1fr; } }

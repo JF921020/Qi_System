@@ -7,7 +7,6 @@
         </summary>
         <nav class="account-panel" aria-label="帳號與管理入口">
             <a href="{% url 'ICmanage:ic-home' %}">🔌 IC 管理</a>
-            {% if user.is_active and user.is_staff %}<a href="{% url 'history:list' %}">💾 歷史數據管理</a>{% endif %}
             <a href="{% url 'main:account-settings' %}">⚙️ 帳號設定</a>
         </nav>
     </details>

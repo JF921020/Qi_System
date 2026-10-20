@@ -1,46 +1,44 @@
 import logging
 from functools import wraps
 
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Max
-from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.db.models import Max
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.models import platform_user_of
 from config.db_errors import describe
 
+from .catalog import record_row, records
 from .forms import HistoryRecordForm
 from .models import CoilImage, HistoryRecord
 
 logger = logging.getLogger(__name__)
-TITLE = "歷史數據"
 
 
-def manager_required(view):
-    @login_required
+def manager_api(view):
+    """JSON endpoints for the main page's history dialog; only active managers may write."""
+    @require_POST
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        if not request.user.is_active or not request.user.is_staff:
-            raise PermissionDenied("僅管理者可變更歷史數據。")
+        user = request.user
+        if not (user.is_authenticated and user.is_active and user.is_staff):
+            return JsonResponse({"message": "僅管理者可變更歷史數據，請先以管理者帳號登入。"}, status=403)
         return view(request, *args, **kwargs)
     return wrapped
 
 
-def render_page(request, template, **context):
-    return render(request, f"history/{template}", {"title": TITLE, **context})
+def row_response(pk, **extra):
+    return JsonResponse({"record": record_row(records().get(pk=pk), show_images=True), **extra})
 
 
-@manager_required
-@require_GET
-def record_list(request):
-    items = HistoryRecord.objects.select_related("rx_ic", "charger_ic", "updated_by", "measured_by").annotate(
-        image_count=Count("images"))
-    return render_page(request, "record_list.html", items=items)
+def form_errors(form, status=400):
+    errors = {field: [str(message) for message in messages] for field, messages in form.errors.items()}
+    message = "；".join(errors.pop("__all__", [])) or "請修正標示的欄位後再儲存。"
+    return JsonResponse({"message": message, "errors": errors}, status=status)
 
 
 def save_record(request, form):
@@ -80,54 +78,37 @@ def add_save_error(form, error):
     if form.instance.pk:
         duplicate = duplicate.exclude(pk=form.instance.pk)
     if model and duplicate.exists():
-        form.add_error("model", "此機型已存在，請編輯既有資料；未寫入任何資料。")
+        form.add_error("model", "此機型已存在，請改用其他名稱或編輯既有資料；未寫入任何資料。")
         return
     form.add_error(None, "資料庫拒絕儲存，未寫入任何資料" + database_reason(error) +
                    "。多半是資料庫結構與程式版本不一致，請執行 python manage.py migrate 後重試。")
 
 
-@manager_required
-@require_http_methods(["GET", "POST"])
-def record_create(request):
-    form = HistoryRecordForm(request.POST or None, request.FILES or None)
-    if request.method == "POST" and form.is_valid() and (record := save_record(request, form)):
-        messages.success(request, f"已新增 {record.model}（{len(form.images_data)} 張圖片）；歷史數據分頁重新整理後即可看到。")
-        return redirect("history:list")
-    return render_page(request, "record_form.html", form=form, item=None)
+@manager_api
+def record_save(request, pk=None):
+    item = get_object_or_404(HistoryRecord, pk=pk) if pk else None
+    form = HistoryRecordForm(request.POST, request.FILES, instance=item)
+    if not form.is_valid():
+        return form_errors(form)
+    record = save_record(request, form)
+    if record is None:
+        return form_errors(form, status=409 if "model" in form.errors else 500)
+    return row_response(record.pk, created=item is None, added_images=len(form.images_data))
 
 
-@manager_required
-@require_http_methods(["GET", "POST"])
-def record_edit(request, pk):
-    item = get_object_or_404(HistoryRecord, pk=pk)
-    form = HistoryRecordForm(request.POST or None, request.FILES or None, instance=item)
-    if request.method == "POST" and form.is_valid() and save_record(request, form):
-        added = len(form.images_data)
-        messages.success(request, f"已儲存 {item.model}" + (f"，新增 {added} 張圖片。" if added else "。"))
-        return redirect("history:edit", pk=item.pk)
-    images = item.images.defer("data")
-    return render_page(request, "record_form.html", form=form, item=item, images=images)
-
-
-@manager_required
-@require_http_methods(["GET", "POST"])
+@manager_api
 def record_delete(request, pk):
     item = get_object_or_404(HistoryRecord, pk=pk)
-    if request.method == "POST":
-        item.delete()
-        messages.success(request, f"已刪除 {item.model} 及其線圈圖片。")
-        return redirect("history:list")
-    return render_page(request, "record_delete.html", item=item, image_count=item.images.count())
+    item.delete()
+    return JsonResponse({"deleted": pk, "model": item.model})
 
 
-@manager_required
-@require_POST
+@manager_api
 def image_delete(request, pk, image_pk):
     image = get_object_or_404(CoilImage.objects.defer("data"), pk=image_pk, record_id=pk)
     image.delete()
     HistoryRecord.objects.filter(pk=pk).update(updated_by=platform_user_of(request.user), updated_at=timezone.now())
-    messages.success(request, f"已刪除圖片 {image.filename or image.pk}。")
-    return redirect("history:edit", pk=pk)
+    return row_response(pk)
 
 
 @require_GET

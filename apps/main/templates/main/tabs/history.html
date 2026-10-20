@@ -1,18 +1,19 @@
                 <div id="view-history" class="view-content"
                     data-can-manage="{% if user.is_active and user.is_staff %}1{% else %}0{% endif %}"
                     data-can-view-images="{% if user.is_authenticated and user.is_active %}1{% else %}0{% endif %}"
-                    data-manage-url="{% if user.is_active and user.is_staff %}{% url 'history:list' %}{% endif %}">
+                    data-api-url="{% if history_form %}{% url 'history:record-create' %}{% endif %}">
 
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
                         <div style="display:flex; align-items:center; gap:10px;">
                             <div style="font-weight:700; font-size:0.9em; color:#475569;">📋 機型資料庫歷史規格</div>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
-                            {% if user.is_active and user.is_staff %}<a class="hist-view-btn" href="{% url 'history:list' %}">⚙ 管理歷史數據</a>{% endif %}
                             <button type="button" id="histViewTableBtn" class="hist-view-btn active" onclick="switchHistView('table')">📄 表格檢視</button>
                             <button type="button" id="histViewCardBtn" class="hist-view-btn" onclick="switchHistView('card')">🗂 卡片檢視</button>
                         </div>
                     </div>
+
+                    <p id="histNotice" class="hist-notice" role="status" aria-live="polite" hidden></p>
 
                     <div class="hist-filter-bar">
                         <div class="hist-filter-item">
@@ -42,13 +43,13 @@
                                 <th scope="col" rowspan="2" class="hist-model">機型</th>
                                 <th scope="colgroup" colspan="4" class="hist-group">IC</th>
                                 <th scope="colgroup" colspan="5" class="hist-group">電池 / 充電</th>
-                                <th scope="colgroup" colspan="6" class="hist-group">線圈</th>
+                                <th scope="colgroup" colspan="7" class="hist-group">線圈</th>
                                 <th scope="col" rowspan="2" class="hist-measurer group-start">量測人員 ID</th>
                             </tr>
                             <tr>
                                 <th scope="col">Rx IC</th><th scope="col">Charger IC</th><th scope="col" class="num">Rx 效率<small>%</small></th><th scope="col" class="num">Charger 效率<small>%</small></th>
                                 <th scope="col" class="num group-start">容量<small>mAh</small></th><th scope="col" class="num">電壓<small>V</small></th><th scope="col" class="num">C-rate</th><th scope="col" class="num">電流<small>A</small></th><th scope="col">充電時數</th>
-                                <th scope="col" class="group-start">Type</th><th scope="col">隔磁片</th><th scope="col">尺寸</th><th scope="col" class="num">Ls<small>μH</small></th><th scope="col" class="num">Q 值</th><th scope="col" class="num">DCR<small>mΩ</small></th>
+                                <th scope="col" class="group-start">Type</th><th scope="col">隔磁片</th><th scope="col">尺寸</th><th scope="col" class="num">Ls<small>μH</small></th><th scope="col" class="num">Q 值</th><th scope="col" class="num">DCR<small>mΩ</small></th><th scope="col" class="num">線圈效率<small>%</small></th>
                             </tr>
                         </thead>
                         <tbody id="histTableBody"></tbody>

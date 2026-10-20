@@ -73,7 +73,7 @@ function renderHistTable(list) {
     if (!tbody) return;
     const arr = list || HISTORY_DB;
     if (arr.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="17" class="hist-empty">${HISTORY_DB.length ? '沒有符合篩選條件的機型。' : '尚無歷史數據' + (HIST_MANAGE_URL ? '，請由「⚙ 管理歷史數據」新增。' : '。')}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="18" class="hist-empty">${HISTORY_DB.length ? '沒有符合篩選條件的機型。' : '尚無歷史數據' + (HIST_CAN_MANAGE ? '，計算後可按左側「💾 紀錄到歷史數據」新增。' : '。')}</td></tr>`;
     } else tbody.innerHTML = arr.map(item => {
         const eff = getHistRxEff(item), chEff = getHistChEff(item);
         return `
@@ -86,6 +86,7 @@ function renderHistTable(list) {
             ${histCell(+item.currentA.toFixed(3), 'num')}${histCell(item.chargeTime)}
             ${histCell(item.coilType, 'group-start')}${histCell(item.shield)}${histCell(item.size)}
             ${histCell(item.ls, 'num')}${histCell(item.q, 'num')}${histCell(item.dcr, 'num')}
+            ${histCell(item.coilEff == null ? null : formatEfficiency(item.coilEff), 'num hist-eff')}
             ${histCell(item.measuredBy, 'group-start hist-measurer')}
         </tr>`;
     }).join('');
@@ -97,14 +98,18 @@ function populateHistFilterOptions() {
     const shields = [...new Set(HISTORY_DB.map(h => h.shield).filter(Boolean))].sort();
     const sizes = [...new Set(HISTORY_DB.map(h => h.size).filter(Boolean))].sort();
 
+    // 可重複呼叫：保留「全部」與目前選擇，紀錄或刪除機型後重建選項。
     const fillSelect = (id, values) => {
         const sel = document.getElementById(id);
         if (!sel) return;
+        const current = sel.value;
+        sel.length = 1;
         values.forEach(v => {
             const opt = document.createElement('option');
             opt.value = v; opt.innerText = v;
             sel.appendChild(opt);
         });
+        sel.value = values.includes(current) ? current : '';
     };
     fillSelect('filterCoilType', coilTypes);
     fillSelect('filterShield', shields);
@@ -190,7 +195,7 @@ function renderHistCards(list) {
             </div>
             <div class="hcard-quad">
                 <div class="hquad hquad-1">
-                    <div class="hquad-title">⚡ 電氣參數 <span class="hist-data-tag confirmed">✅ 已確認規格</span></div>
+                    <div class="hquad-title">⚡ 電氣參數</div>
                     <div class="hfield"><div class="hfield-label">Rx IC 型號</div>${fieldOrDash(item.rxName)}</div>
                     <div class="hfield"><div class="hfield-label">Charger IC 型號</div>${fieldOrDash(item.chName)}</div>
                     <div class="hfield"><div class="hfield-label">電池</div><div class="hfield-value">${item.capacity}mAh / ${item.voltage}V / ${item.crate}C</div></div>
@@ -212,6 +217,7 @@ function renderHistCards(list) {
                     <div class="hfield"><div class="hfield-label">隔磁片材質</div>${fieldOrDash(item.shield)}</div>
                     <div class="hfield"><div class="hfield-label">感值 Ls (μH)</div>${fieldOrDash(item.ls)}</div>
                     <div class="hfield"><div class="hfield-label">Q 值 / DCR (mΩ)</div><div class="hfield-value">${item.q ?? '—'} / ${item.dcr ?? '—'}</div></div>
+                    <div class="hfield"><div class="hfield-label">線圈效率 (%)</div>${fieldOrDash(item.coilEff == null ? null : formatEfficiency(item.coilEff))}</div>
                     <div class="hfield"><div class="hfield-label">Type（繞線類型）</div>${fieldOrDash(item.coilType)}</div>
                     <div class="hfield"><div class="hfield-label">尺寸 (mm)</div>${fieldOrDash(item.size)}</div>
                 </div>
@@ -221,7 +227,7 @@ function renderHistCards(list) {
                 <div style="width:100%;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                         <div class="hfield-label">📷 Coil圖面（點縮圖可放大並左右切換）${item.imageCount ? `<span class="hist-data-tag confirmed">${item.imageCount} 張</span>` : ''}</div>
-                        ${HIST_MANAGE_URL ? `<a class="hist-view-btn" href="${escHtml(HIST_MANAGE_URL + item.id + '/edit/')}">✎ 編輯資料／圖片</a>` : ''}
+                        ${HIST_CAN_MANAGE ? `<button type="button" class="hist-view-btn" onclick="openHistoryEdit(${item.id})">✎ 編輯資料／圖片</button>` : ''}
                     </div>
                     <div id="hcoilGallery_${item.id}" class="hcoil-gallery"></div>
                 </div>
@@ -229,6 +235,7 @@ function renderHistCards(list) {
             ${item.notes ? `<div class="hcoil-imgrow"><div class="hfield-label">備註</div><div class="hfield-value" style="white-space:pre-wrap;">${escHtml(item.notes)}</div></div>` : ''}
             <div class="hsummary-bar">
                 <div class="hsummary-item"><div class="hs-label">充電時數要求</div><div class="hs-val">${escHtml(item.chargeTime || '—')}</div></div>
+                <div class="hsummary-item"><div class="hs-label">線圈效率</div><div class="hs-val">${item.coilEff == null ? '—' : formatEfficiency(item.coilEff) + '%'}</div></div>
                 <div class="hsummary-item"><div class="hs-label">Rx IC效率</div><div class="hs-val" style="color:${rxEffColor === '#15803d' ? '#4ade80' : '#fbbf24'};">${rxEffVal}</div></div>
                 <div class="hsummary-item"><div class="hs-label">Charger IC效率</div><div class="hs-val" style="color:${chEffColor === '#15803d' ? '#4ade80' : '#fbbf24'};">${chEffVal}</div></div>
                 ${item.measuredBy ? `<div class="hsummary-item"><div class="hs-label">量測人員 ID</div><div class="hs-val">${escHtml(item.measuredBy)}</div></div>` : ''}

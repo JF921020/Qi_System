@@ -26,6 +26,7 @@
     </ul>
     <div class="nav-footer">
         <button type="button" class="btn-calc" onclick="triggerCalc()">▶ 立即計算</button>
+        {% if history_form %}<button type="button" id="histRecordBtn" class="btn-calc btn-record" onclick="openHistoryRecord()">💾 紀錄到歷史數據</button>{% endif %}
         <p id="calcStatus" role="status" aria-live="polite" style="padding:0 12px;color:#cbd5e1;font-size:12px;"></p>
     </div>
     <div class="nav-spacer"></div>
@@ -158,6 +159,8 @@
   </div>
 </div>
 
+{% if history_form %}{% include 'main/history_dialog.html' %}{% endif %}
+
 <!-- Coil圖面 放大燈箱 -->
 <div id="coilLightboxOverlay" class="coil-lightbox-overlay">
     <div class="coil-lightbox-box">
@@ -180,6 +183,7 @@
 <script src="{% static 'main/qi-tool-events.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-history-data.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-history.js' %}?v={{ script_version }}"></script>
+<script src="{% static 'main/qi-tool-history-record.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-advisor.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-digitizer.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-app.js' %}?v={{ script_version }}"></script>

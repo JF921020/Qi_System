@@ -18,9 +18,6 @@
         {% if request.resolver_match.namespace == 'ICmanage' %}
         <a class="nav-item{% if kind == 'rx' %} active{% endif %}" href="{% url 'ICmanage:ic-list' 'rx' %}"{% if kind == 'rx' %} aria-current="page"{% endif %}>🔌 RX IC</a>
         <a class="nav-item{% if kind == 'charger' %} active{% endif %}" href="{% url 'ICmanage:ic-list' 'charger' %}"{% if kind == 'charger' %} aria-current="page"{% endif %}>🔋 Charger IC</a>
-        {% elif request.resolver_match.namespace == 'history' %}
-        <a class="nav-item{% if request.resolver_match.url_name == 'list' %} active{% endif %}" href="{% url 'history:list' %}">💾 機型列表</a>
-        <a class="nav-item{% if request.resolver_match.url_name == 'create' %} active{% endif %}" href="{% url 'history:create' %}">＋ 新增機型</a>
         {% endif %}
     </nav>
     {% include 'main/account_menu.html' %}

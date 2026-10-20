@@ -26,15 +26,13 @@ class MultipleImageField(forms.FileField):
 
 
 class HistoryRecordForm(forms.ModelForm):
-    # Values are IC codes, the same keys the calculation page remembers, so a new record can
-    # default to whatever IC the user last picked there.
+    # Values are IC codes, the same keys the calculation page uses, so a new record can
+    # default to whatever IC is selected there.
     rx_ic = ICChoiceField(ICSetting.objects.filter(kind="rx"), label="Rx IC 型號", required=False,
                           to_field_name="code", empty_label="— 未關聯 —",
-                          widget=forms.Select(attrs={"data-follow-main": "rxIcSelect"}),
-                          help_text="新增時預設為效能計算頁目前選擇的型號；歷史卡片依此設定查表效率。")
+                          help_text="紀錄時預設為效能計算頁目前選擇的型號；歷史卡片依此設定查表效率。")
     charger_ic = ICChoiceField(ICSetting.objects.filter(kind="charger"), label="Charger IC 型號", required=False,
-                               to_field_name="code", empty_label="— 未關聯 —",
-                               widget=forms.Select(attrs={"data-follow-main": "chargerIcSelect"}))
+                               to_field_name="code", empty_label="— 未關聯 —")
     images = MultipleImageField(
         label="新增線圈圖片", required=False,
         widget=MultipleImageInput(attrs={"accept": "image/png,image/jpeg,image/webp,image/gif"}),
@@ -44,14 +42,16 @@ class HistoryRecordForm(forms.ModelForm):
         model = HistoryRecord
         fields = ("model", "group", "rx_ic", "charger_ic",
                   "capacity_mah", "voltage_v", "c_rate", "charge_time", "shield", "ls_uh", "q_value", "dcr_mohm",
-                  "coil_type", "size", "notes")
+                  "coil_eff_pct", "coil_type", "size", "notes")
         widgets: ClassVar = {
             field: forms.NumberInput(attrs={"min": 0, "step": "any"})
             for field in ("capacity_mah", "voltage_v", "c_rate", "ls_uh", "q_value", "dcr_mohm")
-        } | {"notes": forms.Textarea(attrs={"rows": 3})}
+        } | {"coil_eff_pct": forms.NumberInput(attrs={"min": 0, "max": 100, "step": "any"}),
+             "notes": forms.Textarea(attrs={"rows": 3})}
         help_texts: ClassVar = {
             "c_rate": "充電電流＝電池容量 × C-rate，功率＝電流 × 電池電壓，由系統計算。",
             "size": "例如 32.0×35.0mm。",
+            "coil_eff_pct": "0～100%。紀錄時帶入效能計算頁目前的線圈效率，可再修改。",
         }
 
     def __init__(self, *args, **kwargs):

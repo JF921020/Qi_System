@@ -1,10 +1,11 @@
 import io
 import json
 import re
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 from PIL import Image
 
@@ -36,30 +37,37 @@ class Users:
 
 
 class PermissionTests(Users, TestCase):
-    def test_management_pages_require_staff(self):
-        item = record()
-        pages = [reverse("history:list"), reverse("history:create"), reverse("history:edit", args=[item.pk]),
-                 reverse("history:delete", args=[item.pk])]
-        for url in pages:
-            with self.subTest(url=url, user="guest"):
-                self.assertEqual(self.client.get(url).status_code, 302)
-        self.client.force_login(self.viewer)
-        for url in pages:
-            with self.subTest(url=url, user="viewer"):
-                self.assertEqual(self.client.get(url).status_code, 403)
+    def test_old_management_pages_are_gone(self):
         self.client.force_login(self.staff)
-        for url in pages:
-            with self.subTest(url=url, user="staff"):
-                self.assertEqual(self.client.get(url).status_code, 200)
+        for url in ("/history/manage/", "/history/manage/new/", "/history/manage/1/edit/"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
 
-    def test_viewer_cannot_post(self):
-        self.client.force_login(self.viewer)
-        response = self.client.post(reverse("history:create"), {"model": "X", "capacity_mah": 1, "voltage_v": 1})
+    def test_api_requires_active_staff(self):
+        item = record()
+        urls = [reverse("history:record-create"), reverse("history:record-update", args=[item.pk]),
+                reverse("history:record-delete", args=[item.pk])]
+        for user in (None, self.viewer):
+            if user:
+                self.client.force_login(user)
+            for url in urls:
+                with self.subTest(url=url, user=user):
+                    response = self.client.post(url, {"model": "X", "capacity_mah": 1, "voltage_v": 1, "c_rate": 1})
+                    self.assertEqual(response.status_code, 403)
+                    self.assertIn("管理者", response.json()["message"])
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(urls[0]).status_code, 405)
+        self.assertEqual(list(HistoryRecord.objects.values_list("model", flat=True)), ["ACP212"])
+
+    def test_csrf_is_enforced(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.staff)
+        response = client.post(reverse("history:record-create"), {"model": "X"})
         self.assertEqual(response.status_code, 403)
-        self.assertFalse(HistoryRecord.objects.exists())
+        self.assertFalse(HistoryRecord.objects.filter(model="X").exists())
 
 
-class ManualEntryTests(Users, TestCase):
+class RecordApiTests(Users, TestCase):
     def payload(self, **kwargs):
         return {"model": "BHC2505", "group": "Breeze", "rx_ic": self.rx.code, "charger_ic": self.charger.code,
                 "capacity_mah": 350, "voltage_v": 3.85, "c_rate": 1, "charge_time": "<1.5h", "ls_uh": 14, **kwargs}
@@ -68,20 +76,29 @@ class ManualEntryTests(Users, TestCase):
         super().setUp()
         self.client.force_login(self.staff)
 
-    def test_create_with_images_and_serve_them(self):
-        response = self.client.post(reverse("history:create"), self.payload(images=[png("a.png"), png("b.jpg", fmt="JPEG")]))
-        self.assertRedirects(response, reverse("history:list"))
+    def create(self, **kwargs):
+        return self.client.post(reverse("history:record-create"), self.payload(**kwargs))
+
+    def test_create_returns_row_with_images(self):
+        response = self.create(images=[png("a.png"), png("b.jpg", fmt="JPEG")], coil_eff_pct="78.25")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
         item = HistoryRecord.objects.get()
-        self.assertEqual(item.updated_by, self.staff.platform_user if hasattr(self.staff, "platform_user") else None)
+        row = data["record"]
+        self.assertEqual((data["created"], data["added_images"]), (True, 2))
+        self.assertEqual((row["id"], row["model"], row["rxKey"], row["coilEff"]), (item.pk, "BHC2505", self.rx.code, 78.25))
+        self.assertEqual(row["measuredBy"], self.staff_account.public_id)
+        self.assertEqual(len(row["images"]), 2)
+        self.assertEqual(row["imageIds"], list(item.images.values_list("pk", flat=True)))
+        self.assertEqual((item.measured_by, item.updated_by), (self.staff_account, self.staff_account))
         self.assertAlmostEqual(item.current_a, 0.35)
         images = list(item.images.all())
         self.assertEqual([(i.filename, i.content_type, i.width, i.order) for i in images],
                          [("a.png", "image/png", 20, 1), ("b.jpg", "image/jpeg", 20, 2)])
-        served = self.client.get(reverse("history:image", args=[images[0].pk]))
+        served = self.client.get(row["images"][0])
         self.assertEqual(served.status_code, 200)
         self.assertEqual(served["Content-Type"], "image/png")
         self.assertIn("private", served["Cache-Control"])
-        self.assertTrue(served.content.startswith(b"\x89PNG"))
 
     def test_invalid_images_are_rejected_without_saving(self):
         fake = SimpleUploadedFile("evil.png", b"<script>alert(1)</script>", content_type="image/png")
@@ -89,94 +106,74 @@ class ManualEntryTests(Users, TestCase):
         bmp = png("x.bmp", fmt="BMP")
         for upload, message in ((fake, "不是有效的圖片"), (big, "超過 3 MB"), (bmp, "格式不支援")):
             with self.subTest(upload=upload.name):
-                response = self.client.post(reverse("history:create"), self.payload(images=[upload]))
-                self.assertContains(response, message)
+                response = self.create(images=[upload])
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(message, " ".join(response.json()["errors"]["images"]))
                 self.assertFalse(HistoryRecord.objects.exists())
 
-    def test_image_limit_and_delete(self):
-        item = record()
-        url = reverse("history:edit", args=[item.pk])
-        data = {"model": item.model, "capacity_mah": 820, "voltage_v": 3.6, "c_rate": 1}
-        self.assertRedirects(self.client.post(url, {**data, "images": [png(f"{i}.png") for i in range(8)]}), url)
-        self.assertContains(self.client.post(url, {**data, "images": [png()]}), "最多 8 張")
-        self.assertEqual(item.images.count(), 8)
-        image = item.images.first()
-        self.assertEqual(self.client.get(reverse("history:image-delete", args=[item.pk, image.pk])).status_code, 405)
-        self.assertRedirects(self.client.post(reverse("history:image-delete", args=[item.pk, image.pk])), url)
-        self.assertEqual(item.images.count(), 7)
-        other = record(model="OTHER")
-        self.assertEqual(self.client.post(reverse("history:image-delete", args=[other.pk, item.images.first().pk])).status_code, 404)
+    def test_validation_errors_are_per_field(self):
+        record(model="ACP212")
+        cases = ({"model": "acp212"}, {"capacity_mah": 0}, {"voltage_v": ""}, {"c_rate": -1},
+                 {"rx_ic": self.charger.code}, {"coil_eff_pct": "100.5"})
+        for change in cases:
+            with self.subTest(change=change):
+                response = self.create(**change)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(next(iter(change)), response.json()["errors"])
+        self.assertEqual(HistoryRecord.objects.count(), 1)
 
-    def test_new_form_follows_main_page_ic(self):
-        html = self.client.get(reverse("history:create")).content.decode()
-        self.assertIn('data-follow-main="rxIcSelect"', html)
-        self.assertIn(f'<option value="{self.rx.code}">', html)
-        self.assertIn("sessionStorage.getItem('qi-tool:'", html)
-        self.assertIn("qi-tool:history-prefill", html)
-        for removed in ("id_part_number", "id_rx_part", "id_charger_part"):
-            self.assertNotIn(removed, html)
-        self.assertNotIn("sessionStorage", self.client.get(reverse("history:edit", args=[record().pk])).content.decode())
-
-    def test_import_feature_removed(self):
-        self.assertEqual(self.client.get("/history/manage/import/").status_code, 404)
-        self.assertNotContains(self.client.get(reverse("history:list")), "匯入")
-
-    def test_edit_keeps_selected_ics(self):
-        item = record(rx_ic=self.rx, charger_ic=self.charger)
-        url = reverse("history:edit", args=[item.pk])
-        html = self.client.get(url).content.decode()
-        self.assertIn(f'<option value="{self.rx.code}" selected>', html)
-        self.assertIn(f'<option value="{self.charger.code}" selected>', html)
-        form = self.client.get(url).context["form"]
-        data = {name: form[name].value() if form[name].value() is not None else "" for name in form.fields
-                if name != "images"}
-        data["group"] = "只改客戶"
-        self.assertRedirects(self.client.post(url, data), url)
-        item.refresh_from_db()
-        self.assertEqual((item.group, item.rx_ic, item.charger_ic), ("只改客戶", self.rx, self.charger))
-
-    def test_measurer_is_creator_and_not_editable(self):
-        page = self.client.get(reverse("history:create")).content.decode()
-        self.assertIn(self.staff_account.public_id, page)
-        self.assertNotIn('name="measured_by"', page)
-        self.client.post(reverse("history:create"), self.payload(measured_by="someone-else"))
-        item = HistoryRecord.objects.get()
-        self.assertEqual(item.measured_by, self.staff_account)
+    def test_update_keeps_measurer_and_adds_images(self):
+        item = HistoryRecord.objects.get(pk=self.create().json()["record"]["id"])
         other = get_user_model().objects.create_user(username="manager2", is_staff=True)
         PlatformUser.objects.create(email="m2@example.com", username="manager2", google_sub="g-m2", auth_user=other)
         self.client.force_login(other)
-        url = reverse("history:edit", args=[item.pk])
-        self.assertContains(self.client.get(url), self.staff_account.public_id)
-        self.assertRedirects(self.client.post(url, self.payload(group="改")), url)
+        url = reverse("history:record-update", args=[item.pk])
+        response = self.client.post(url, self.payload(group="改", measured_by="someone-else", images=[png()]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual((response.json()["created"], response.json()["record"]["group"]), (False, "改"))
         item.refresh_from_db()
-        self.assertEqual((item.group, item.measured_by, item.updated_by.username), ("改", self.staff_account, "manager2"))
+        self.assertEqual((item.group, item.measured_by, item.updated_by.username, item.rx_ic),
+                         ("改", self.staff_account, "manager2", self.rx))
+        self.assertEqual(item.images.count(), 1)
+        self.assertEqual(self.client.post(reverse("history:record-update", args=[item.pk + 99]),
+                                          self.payload()).status_code, 404)
 
-    def test_validation(self):
-        record(model="ACP212")
-        cases = ({"model": "acp212"}, {"capacity_mah": 0}, {"voltage_v": ""}, {"c_rate": -1},
-                 {"rx_ic": self.charger.code})
-        for change in cases:
-            with self.subTest(change=change):
-                response = self.client.post(reverse("history:create"), self.payload(**change))
-                self.assertEqual(response.status_code, 200)
-                self.assertTrue(response.context["form"].errors)
-        self.assertEqual(HistoryRecord.objects.count(), 1)
+    def test_image_limit_and_delete(self):
+        item = record()
+        url = reverse("history:record-update", args=[item.pk])
+        data = {"model": item.model, "capacity_mah": 820, "voltage_v": 3.6, "c_rate": 1}
+        self.assertEqual(self.client.post(url, {**data, "images": [png(f"{i}.png") for i in range(8)]}).status_code, 200)
+        response = self.client.post(url, {**data, "images": [png()]})
+        self.assertIn("最多 8 張", " ".join(response.json()["errors"]["images"]))
+        self.assertEqual(item.images.count(), 8)
+        image = item.images.first()
+        delete = reverse("history:image-delete", args=[item.pk, image.pk])
+        self.assertEqual(self.client.get(delete).status_code, 405)
+        response = self.client.post(delete)
+        self.assertEqual(len(response.json()["record"]["imageIds"]), 7)
+        other = record(model="OTHER")
+        self.assertEqual(self.client.post(reverse("history:image-delete",
+                                                  args=[other.pk, item.images.first().pk])).status_code, 404)
 
     def test_database_error_is_not_reported_as_duplicate(self):
         from unittest.mock import patch
 
         from django.db import IntegrityError
         error = IntegrityError(1364, "Field 'part_number' doesn't have a default value")
-        with patch.object(HistoryRecord, "save", side_effect=error):
-            response = self.client.post(reverse("history:create"), self.payload())
-        self.assertContains(response, "資料庫錯誤 1364")
-        self.assertContains(response, "migrate")
-        self.assertNotContains(response, "此機型已存在")
+        with patch.object(HistoryRecord, "save", side_effect=error), self.assertLogs("apps.history.views", "ERROR"):
+            response = self.create()
+        message = response.json()["message"]
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("資料庫錯誤 1364", message)
+        self.assertIn("migrate", message)
+        self.assertNotIn("model", response.json()["errors"])
 
     def test_delete_removes_images(self):
         item = record()
         CoilImage.objects.create(record=item, data=b"x", content_type="image/png", size=1, width=1, height=1)
-        self.assertRedirects(self.client.post(reverse("history:delete", args=[item.pk])), reverse("history:list"))
+        response = self.client.post(reverse("history:record-delete", args=[item.pk]))
+        self.assertEqual(response.json(), {"deleted": item.pk, "model": item.model})
+        self.assertFalse(HistoryRecord.objects.exists())
         self.assertFalse(CoilImage.objects.exists())
 
     def test_ic_delete_keeps_history(self):
@@ -220,7 +217,10 @@ class HistoryTabTests(Users, TestCase):
         self.assertEqual(data[0]["model"], "<b>X</b>")
         self.assertEqual((data[0]["rxKey"], data[0]["rxName"], data[0]["currentA"]), (self.rx.code, "TESTRX", 1.64))
         self.assertEqual((data[0]["images"], data[0]["imageCount"]), ([], 1))
-        self.assertNotContains(self.client.get(reverse("main:index")), reverse("history:list"))
+        self.assertIsNone(data[0]["coilEff"])
+        HistoryRecord.objects.filter(pk=self.item.pk).update(coil_eff_pct=81.5)
+        self.assertEqual(self.history()[1][0]["coilEff"], 81.5)
+        self.assertNotContains(self.client.get(reverse("main:index")), 'id="histRecordBtn"')
 
     def test_viewer_gets_image_urls(self):
         self.client.force_login(self.viewer)
@@ -228,18 +228,29 @@ class HistoryTabTests(Users, TestCase):
         self.assertIn('data-can-manage="0"', tab)
         self.assertEqual(data[0]["images"], [reverse("history:image", args=[self.item.images.get().pk])])
 
-    def test_measurer_id_only_for_signed_in_users(self):
+    def test_measurer_id_shown_to_everyone(self):
         HistoryRecord.objects.filter(pk=self.item.pk).update(measured_by=self.staff_account)
         _, data, html = self.history()
-        self.assertIsNone(data[0]["measuredBy"])
+        self.assertEqual(data[0]["measuredBy"], self.staff_account.public_id)
+        self.assertEqual(data[0]["images"], [])
         self.assertIn("Charger 效率", html)
         self.assertIn("量測人員 ID", html)
         self.client.force_login(self.viewer)
         _, data, _ = self.history()
         self.assertEqual(data[0]["measuredBy"], self.staff_account.public_id)
 
-    def test_staff_gets_manage_link(self):
+    def test_record_button_and_dialog_only_for_staff(self):
+        tab, _, html = self.history()
+        self.assertIn('data-api-url=""', tab)
+        for absent in ('id="histRecordBtn"', 'id="histModal"'):
+            self.assertNotIn(absent, html)
+        self.client.force_login(self.viewer)
+        self.assertNotIn('id="histRecordBtn"', self.history()[2])
         self.client.force_login(self.staff)
-        tab, _, _ = self.history()
+        tab, _, html = self.history()
         self.assertIn('data-can-manage="1"', tab)
-        self.assertIn(f'data-manage-url="{reverse("history:list")}"', tab)
+        self.assertIn(f'data-api-url="{reverse("history:record-create")}"', tab)
+        self.assertIn('id="histRecordBtn"', html)
+        self.assertIn('id="hist_coil_eff_pct"', html)
+        self.assertIn('name="images"', html)
+        self.assertIn("qi-tool-history-record.js", html)

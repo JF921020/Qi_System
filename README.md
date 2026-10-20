@@ -227,16 +227,17 @@ current_ma,efficiency_percent
 - 重複電壓的內容仍須通過解析驗證；資料錯誤或新設定名稱衝突會阻止整批新增。
 - 新增使用資料庫交易，儲存失敗會回滾。同時匯入產生衝突時可能需要重試。
 
-## 歷史數據管理
+## 歷史數據紀錄
 
-管理者由帳號選單「💾 歷史數據管理」或歷史數據分頁的「⚙ 管理歷史數據」進入 `/history/manage/`（檢視者與訪客無法進入）。
+不另設管理頁。管理者在效能計算頁左側按「💾 紀錄到歷史數據」，彈出視窗確認後直接寫入資料庫，並切換到「💾 歷史數據」分頁顯示（檢視者與訪客看不到此按鈕）。
 
-- **手動新增／編輯**：填寫機型規格，Rx IC、Charger IC 型號從 IC 管理的設定中選擇；新增時預設為效能計算頁目前選擇的型號；電池（容量、電壓、C-rate、充電時數）與線圈規格（Type、尺寸、Ls、Q、DCR，隔磁片固定填 NCS）也會預先填入效能計算頁最後一次計算的數值（同一瀏覽器分頁內由 sessionStorage 記住），可再修改。充電電流＝容量 × C-rate ÷ 1000、功率＝電流 × 電壓，由系統計算。
-- **量測人員 ID**：新增機型時自動記錄目前登入者的平台使用者 ID，表單不可修改，之後編輯也不會變更；歷史數據表格與卡片只對登入者顯示。
-- **線圈圖片**：在新增或編輯頁一次選取多張，PNG／JPEG／WebP／GIF，單張 3 MB 以內、每機型最多 8 張；伺服器以 Pillow 驗證確實是圖片後存入資料庫（`history_coilimage.data`，SQL Server 為 `varbinary(max)`，MySQL 為 `LONGBLOB`）。圖片經 `/history/images/<id>` 提供，僅登入者可讀取。
-- **刪除**：刪除機型會一併刪除其圖片；刪除 IC 設定時，歷史資料保留，關聯改為「未關聯」。
+- **紀錄**：視窗預先帶入目前計算的電池（容量、電壓、C-rate、充電時數）、線圈規格（Type、尺寸、Ls、Q、DCR、線圈效率，隔磁片填 NCS）與所選 Rx／Charger IC（「自訂效率」不是資料庫 IC，維持未關聯）。填入機型名稱即可儲存，其他欄位可再修改；機型重複或數值不合法時在欄位下顯示紅字，不會寫入。充電電流＝容量 × C-rate ÷ 1000、功率＝電流 × 電壓，由系統計算。
+- **編輯／刪除**：歷史數據分頁切到卡片檢視，按「✎ 編輯資料／圖片」開啟同一視窗，可修改欄位、追加或刪除線圈圖片、刪除機型。
+- **量測人員 ID**：紀錄時自動記錄目前登入者的平台使用者 ID，不可修改，之後編輯也不會變更；表格與卡片對所有人（含未登入訪客）顯示。
+- **線圈圖片**：一次可選多張，PNG／JPEG／WebP／GIF，單張 3 MB 以內、每機型最多 8 張；伺服器以 Pillow 驗證確實是圖片後存入資料庫（`history_coilimage.data`，SQL Server 為 `varbinary(max)`）。圖片經 `/history/images/<id>` 提供，僅登入者可讀取。
+- **刪除 IC**：刪除 IC 設定時，歷史資料保留，關聯改為「未關聯」。
 
-歷史數據分頁的資料由 `index` 以 `json_script`（`#qi-history`）提供，未登入者看得到規格但看不到圖片網址。
+視窗呼叫 `/history/api/records/`（新增）、`<id>/`（更新）、`<id>/delete/`、`<id>/images/<圖片id>/delete/`，皆限管理者、POST 並檢查 CSRF，回傳 JSON。歷史數據分頁的資料由 `index` 以 `json_script`（`#qi-history`）提供，未登入者看得到規格但看不到圖片網址。
 
 ## 曲線與計算方式
 
@@ -354,7 +355,8 @@ Django 測試會建立測試資料庫，帳號須有對應權限。測試涵蓋�
 | `config/wsgi.py` | Waitress 使用的 WSGI 入口 |
 | `apps/main/templates/main/index.html` | 主計算頁 |
 | `apps/main/static/main/qi-tool-calculation.js` | 計算與輸入驗證 |
-| `apps/main/static/main/qi-tool-*.js` | 互動、歷史、數位化與診斷 |
+| `apps/main/static/main/qi-tool-*.js` | 互動、歷史、數位化與診斷；`qi-tool-history-record.js` 為紀錄／編輯歷史數據視窗 |
+| `apps/main/templates/main/history_dialog.html`、`apps/history/views.py` | 歷史數據視窗與 JSON API |
 | `apps/ICmanage/importer.py` | CSV／Excel 解析、電壓分組與數值驗證 |
 | `apps/ICmanage/forms.py`、`views.py` | 匯入重複判斷、儲存與訊息 |
 | `apps/ICmanage/models.py`、`catalog.py` | IC 模型與前端曲線目錄 |

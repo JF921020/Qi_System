@@ -1,0 +1,51 @@
+                <div id="pane-magnet" class="section-pane">
+                    <div class="pane-col-header" style="border-top: 4px solid var(--danger);">🧲 e. 磁鐵 &amp; 導磁片配置 (Magnet Array)</div>
+                    <div class="pane-col-body">
+                    <div class="card" style="border-left: 3px solid var(--danger);">
+                        <h5 style="margin:0 0 8px 0;">🧲 磁鐵環配置 (Magnet Array)</h5>
+                        <div id="magSettingsWrapper">
+                            <div class="grid-3">
+                                <div class="form-group"><label for="magCount">數量:</label><input type="number" min="0" id="magCount" class="form-control" value="6" step="2"></div>
+                                <div class="form-group"><label for="magW">寬 W (mm):</label><input type="number" min="0" id="magW" class="form-control" value="6"></div>
+                                <div class="form-group"><label for="magT">厚 T (mm):</label><input type="number" min="0" id="magT" class="form-control" value="0.8" step="0.1"></div>
+                            </div>
+                            <div class="grid-2" style="margin-top:4px;">
+                                <div class="form-group">
+                                    <label for="magCoating">表面塗層:</label>
+                                    <select id="magCoating" class="form-control"><option value="0.1" selected>Ni-Cu-Ni</option><option value="0.0">無</option></select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="magGrade">材質等級:</label>
+                                    <select id="magGrade" class="form-control"><option value="1.1" selected>H52</option><option value="1.0">H48</option></select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="susT">導磁片 (SUS430 mm):</label>
+                                <select id="susT" class="form-control">
+                                    <option value="0.08">0.08 mm</option>
+                                    <option value="0.10">0.10 mm</option>
+                                    <option value="0.15">0.15 mm</option>
+                                    <option value="0.20" selected>0.20 mm</option>
+                                    <option value="0.30">0.30 mm</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="a1_slider">磁鐵排列角度: <span id="v_a1">33</span>°</label>
+                                <input type="range" id="a1_slider" min="5" max="80" value="33" style="width:100%;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 磁吸拉力速查表 -->
+                    <div class="card" style="border-left: 3px solid var(--warning);">
+                        <h5>🧲 TWS 磁吸重與抗滑力規範</h5>
+                        <table class="advice-table">
+                            <tr><th>總重</th><th>建議拉力(kgf)</th><th>UX 體驗</th></tr>
+                            <tr><td>&lt;35g</td><td style="color:var(--eff-green); font-weight:bold;">0.15~0.25</td><td>極輕巧盲吸</td></tr>
+                            <tr><td>35~60g</td><td style="color:#2196F3; font-weight:bold;">0.25~0.35</td><td>單手完美取放</td></tr>
+                            <tr><td>60~90g</td><td style="color:var(--warning); font-weight:bold;">0.35~0.50</td><td>穩固不浮盤</td></tr>
+                            <tr><td>90~120g</td><td style="color:var(--danger); font-weight:bold;">0.50~0.65</td><td>強力抗滑</td></tr>
+                        </table>
+                    </div>
+                    </div>
+                </div>

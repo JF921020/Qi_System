@@ -109,7 +109,7 @@ function clearCalculationResults() {
     window._advisorSnapshot = null;
     ['resTargetPower', 'resInPower', 'resTotalLoss',
      'resCoilLoss', 'resICLoss', 'hudLoss', 'hudInPower']
-        .forEach(id => { const el = document.getElementById(id); if (el) el.innerText = '—'; });
+        .forEach(id => setText(id, '—'));
     ['qVal', 'rxACR'].forEach(id => { document.getElementById(id).value = ''; });
     ['advEffResult', 'advPwrResult', 'advSpaceResult'].forEach(id => {
         document.getElementById(id).textContent = '參數已變更，請重新反推。';
@@ -134,12 +134,30 @@ function triggerCalc() {
     }
 }
 
+// 「新增歷史數據」頁會讀取這份快照，預先填入目前的電池與線圈規格（同一瀏覽器分頁內有效）。
+function rememberHistoryPrefill(result) {
+    const round = (value, digits) => Number.isFinite(value) ? Number(value.toFixed(digits)) : null;
+    const positive = (value, digits) => value > 0 ? round(value, digits) : null;  // 0 不是有效的電池規格，留給使用者填
+    const hours = parseFloat(document.getElementById('targetChargeTimeHr')?.value);
+    const snapshot = {
+        capacity_mah: positive(state.batCapacity, 3), voltage_v: positive(state.batVoltage, 3), c_rate: positive(state.batMaxC, 4),
+        charge_time: Number.isFinite(hours) && hours > 0 ? `${hours}hr` : '',
+        coil_type: state.coilType && state.coilType !== 'custom' ? state.coilType : '',
+        shield: 'NCS（奈米晶）',
+        size: Number.isFinite(state.coilX) && Number.isFinite(state.coilY) ? `${state.coilX.toFixed(1)}×${state.coilY.toFixed(1)}mm` : '',
+        ls_uh: round(state.rxL, 3), q_value: round(result.qVal, 2), dcr_mohm: round(state.rxR, 3),
+    };
+    try { sessionStorage.setItem('qi-tool:history-prefill', JSON.stringify(snapshot)); }
+    catch { /* 儲存不可用時，新增頁維持空白。 */ }
+}
+
 function renderCalculation(result, input) {
     const {coilEff, sysEffPct, pOut, pInTotal, totalLoss, coilLoss,
         rxACR: acr} = result;
     Object.assign(state, {rxIcEff: result.rxIcEff, chargerIcEff: result.chargerIcEff,
         qVal: result.qVal, rxACR: acr});
     document.getElementById('qVal').value = result.qVal;
+    rememberHistoryPrefill(result);
     document.getElementById('rxACR').value = acr.toFixed(2);
     document.getElementById('rxIcEff').value = formatEfficiency(result.rxIcEff);
     document.getElementById('chargerIcEff').value = formatEfficiency(result.chargerIcEff);
@@ -147,53 +165,33 @@ function renderCalculation(result, input) {
     document.getElementById('chargerTip').textContent = result.chargerTip;
     const watts = value => value === null ? '無法計算' : value.toFixed(2) + ' W';
 
-    // 更新效能分頁
-    const effB = document.getElementById('effBadgeLarge');
-    if(effB) {
-        effB.innerText = formatEfficiency(coilEff) + '%';
-        // 線圈效率固定使用橘黃色作為識別色（與其他效率指標區分），不再依數值跳燈號
-    }
-    const rxB = document.getElementById('rxIcBadgeLarge');
-    if(rxB) rxB.innerText = formatEfficiency(state.rxIcEff) + '%';
-    const chB = document.getElementById('chargerIcBadgeLarge');
-    if(chB) chB.innerText = formatEfficiency(state.chargerIcEff) + '%';
-    const sysB = document.getElementById('sysBadgeLarge');
-    if(sysB) {
-        sysB.innerText = formatEfficiency(sysEffPct) + '%';
-        sysB.style.background = sysEffPct >= 80 ? "var(--eff-green)" : (sysEffPct >= 70 ? "var(--eff-orange)" : "var(--eff-red)");
-    }
-    // 收合狀態的橫幅摘要值同步更新
-    const effBannerVal = document.getElementById('effBannerSummaryVal');
-    if (effBannerVal) {
-        effBannerVal.innerText = formatEfficiency(sysEffPct) + '%';
-        effBannerVal.style.color = sysEffPct >= 80 ? "var(--eff-green)" : (sysEffPct >= 70 ? "var(--eff-orange)" : "var(--eff-red)");
-    }
+    const sysColor = effColor(sysEffPct, 80, 70);
 
-    const resTP = document.getElementById('resTargetPower');
-    if(resTP) resTP.innerText = pOut.toFixed(2) + ' W';
-    const resIP = document.getElementById('resInPower');
-    if(resIP) resIP.innerText = watts(pInTotal);
-    const resTL = document.getElementById('resTotalLoss');
-    if(resTL) resTL.innerText = watts(totalLoss);
-    const resCL = document.getElementById('resCoilLoss');
-    if(resCL) resCL.innerText = watts(coilLoss);
-    const resICL = document.getElementById('resICLoss');
-    if(resICL) resICL.innerText = watts(result.icLoss);
+    // 更新效能分頁；線圈效率固定使用橘黃色識別色，不依數值跳燈號
+    setText('effBadgeLarge', formatEfficiency(coilEff) + '%');
+    setText('rxIcBadgeLarge', formatEfficiency(state.rxIcEff) + '%');
+    setText('chargerIcBadgeLarge', formatEfficiency(state.chargerIcEff) + '%');
+    setText('sysBadgeLarge', formatEfficiency(sysEffPct) + '%');
+    const sysB = document.getElementById('sysBadgeLarge');
+    if (sysB) sysB.style.background = sysColor;
+    // 收合狀態的橫幅摘要值同步更新
+    setText('effBannerSummaryVal', formatEfficiency(sysEffPct) + '%');
+    const effBannerVal = document.getElementById('effBannerSummaryVal');
+    if (effBannerVal) effBannerVal.style.color = sysColor;
+
+    setText('resTargetPower', pOut.toFixed(2) + ' W');
+    setText('resInPower', watts(pInTotal));
+    setText('resTotalLoss', watts(totalLoss));
+    setText('resCoilLoss', watts(coilLoss));
+    setText('resICLoss', watts(result.icLoss));
 
     // 更新空間架構分頁 HUD
+    setText('hudCoilEff', formatEfficiency(coilEff) + '%');
     const hudC = document.getElementById('hudCoilEff');
-    if(hudC) {
-        hudC.innerText = formatEfficiency(coilEff) + '%';
-        hudC.style.background = coilEff >= 85 ? "var(--eff-green)" : (coilEff >= 75 ? "var(--eff-orange)" : "var(--eff-red)");
-    }
-    const hudS = document.getElementById('hudSysEff');
-    if(hudS) hudS.innerText = formatEfficiency(sysEffPct) + '%';
-    const hudL = document.getElementById('hudLoss');
-    if(hudL) hudL.innerText = watts(totalLoss);
-    const hudIP = document.getElementById('hudInPower');
-    if(hudIP) hudIP.innerText = watts(pInTotal);
-
-    // 告警檢查（詳細分類診斷改由「智慧反推→目前診斷」的 renderDiagAdvice() 呈現）
+    if (hudC) hudC.style.background = effColor(coilEff, 85, 75);
+    setText('hudSysEff', formatEfficiency(sysEffPct) + '%');
+    setText('hudLoss', watts(totalLoss));
+    setText('hudInPower', watts(pInTotal));
 
     // 供「智慧反推建議」模組讀取的最新運算快照
     window._advisorSnapshot = pInTotal === null ? null : {

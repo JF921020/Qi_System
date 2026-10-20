@@ -49,44 +49,22 @@ function initEventListeners() {
         if(el) el.addEventListener('input', e => {
             const val = parseFloat(e.target.value) || 0;
             
-            if (id === 'chargeCurrentmA') {
-                const curA = val / 1000;
-                const elA = document.getElementById('chargeCurrentA');
-                if (elA) elA.value = curA;
-                if (state.batCapacity > 0) {
-                    state.batMaxC = val / state.batCapacity;
-                    const elC = document.getElementById('batMaxC');
-                    if (elC) elC.value = state.batMaxC;
-                }
-            } else if (id === 'chargeCurrentA') {
-                const curmA = val * 1000;
-                const elmA = document.getElementById('chargeCurrentmA');
-                if (elmA) elmA.value = curmA;
+            if (id === 'chargeCurrentmA' || id === 'chargeCurrentA') {
+                const curmA = id === 'chargeCurrentA' ? val * 1000 : val;
+                setValue(id === 'chargeCurrentA' ? 'chargeCurrentmA' : 'chargeCurrentA', id === 'chargeCurrentA' ? curmA : val / 1000);
                 if (state.batCapacity > 0) {
                     state.batMaxC = curmA / state.batCapacity;
-                    const elC = document.getElementById('batMaxC');
-                    if (elC) elC.value = state.batMaxC;
+                    setValue('batMaxC', state.batMaxC);
                 }
-            } else if (id === 'batMaxC') {
-                state.batMaxC = val;
-                const curmA = state.batCapacity * val;
-                const elmA = document.getElementById('chargeCurrentmA');
-                if (elmA) elmA.value = curmA;
-                const elA = document.getElementById('chargeCurrentA');
-                if (elA) elA.value = curmA / 1000;
-            } else if (id === 'batCapacity') {
-                state.batCapacity = val;
-                const curmA = val * state.batMaxC;
-                const elmA = document.getElementById('chargeCurrentmA');
-                if (elmA) elmA.value = curmA;
-                const elA = document.getElementById('chargeCurrentA');
-                if (elA) elA.value = curmA / 1000;
-                const elWh = document.getElementById('batEnergyWh');
-                if (elWh) elWh.value = ((state.batVoltage * val) / 1000).toFixed(3) + ' Wh';
+            } else if (id === 'batMaxC' || id === 'batCapacity') {
+                state[id] = val;
+                const curmA = state.batCapacity * state.batMaxC;
+                setValue('chargeCurrentmA', curmA);
+                setValue('chargeCurrentA', curmA / 1000);
+                if (id === 'batCapacity') setValue('batEnergyWh', ((state.batVoltage * val) / 1000).toFixed(3) + ' Wh');
             } else if (id === 'batVoltage') {
                 state.batVoltage = val;
-                const elWh = document.getElementById('batEnergyWh');
-                if (elWh) elWh.value = ((val * state.batCapacity) / 1000).toFixed(3) + ' Wh';
+                setValue('batEnergyWh', ((val * state.batCapacity) / 1000).toFixed(3) + ' Wh');
             } else if (id === 'sysPower') {
                 state.sysPower = Number(val.toFixed(4));
             } else {
@@ -113,13 +91,9 @@ function initEventListeners() {
             const limited = Math.max(min, Math.min(max, current));
             if (limited === current) return;
             state.batMaxC = limited * 1000 / state.batCapacity;
-            for (const [field, value] of [
-                ['chargeCurrentA', limited], ['chargeCurrentmA', limited * 1000],
-                ['batMaxC', state.batMaxC],
-            ]) {
-                const input = document.getElementById(field);
-                if (input) input.value = value;
-            }
+            setValue('chargeCurrentA', limited);
+            setValue('chargeCurrentmA', limited * 1000);
+            setValue('batMaxC', state.batMaxC);
             syncChargingPower();
             triggerCalc();
             const hint = document.getElementById('chargeCurrentLimits');

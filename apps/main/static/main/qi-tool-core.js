@@ -24,12 +24,19 @@ const CHARGER_EFF_FIXED = curveCatalog.chargerFixed;
 
 let state = {
     batScenarioSelect: 'standard', batCapacity: 400, batVoltage: 3.70, batMaxC: 1.0, sysPower: 2.5,
-    caseMaterial: 'pc_abs', rxIcSelect: 'cps4019', rxIcEff: 85, chargerIcSelect: 'mp2733', chargerIcEff: 92,
+    caseMaterial: 'pc_abs', rxIcSelect: 'custom', rxIcEff: 85, chargerIcSelect: 'custom', chargerIcEff: 92, // 初始化時改為下拉選單實際選到的型號
     coilX: 32.0, coilY: 25.0, coilW: 5.0, coilR: 10.0, coilT: 0.75, coilExitT: 1.15, coilType: 'dual copper wire',
     ncT: 0.10, ncTPreset: '3L', ncWrap: 'no', rxL: 14.70, rxR: 270, qVal: 30, rxACR: 320.0, freq: 100, qTx: 21.35, // qTx(Tx端Q值)已移除UI輸入,固定採用21.35內部假設值
     kVal: 0.68, rxCoilDist: 2.0, gapInput: 0.7, // gapInput(外殼肉厚)已移除UI設定，固定採用0.7mm內部預設值，僅供Z-Stack繪圖與磁力估算使用
     enableMagnet: true, magCount: 6, magW: 6, magT: 0.8, magCoating: 0.1, magGrade: 1.1, susT: 0.20, a1: 33
 };
+
+// 選擇性元素（不一定存在於每個畫面）的簡易寫入工具
+function setText(id, text) { const el = document.getElementById(id); if (el) el.innerText = text; }
+function setValue(id, value) { const el = document.getElementById(id); if (el) el.value = value; }
+function effColor(value, good, fair) {
+    return value >= good ? 'var(--eff-green)' : (value >= fair ? 'var(--eff-orange)' : 'var(--eff-red)');
+}
 
 function interpEff(curve, x) {
     if (!curve || curve.length === 0) return null;
@@ -144,10 +151,8 @@ function loadCoilPreset(type) {
 }
 
 function syncUIInputs() {
-    ['coilX', 'coilY', 'coilT', 'rxL', 'rxCoilDist', 'ncT', 'batCapacity', 'batVoltage', 'batMaxC', 'sysPower', 'magCount', 'magW', 'magT'].forEach(id => {
-        const el = document.getElementById(id);
-        if(el) el.value = state[id];
-    });
+    ['coilX', 'coilY', 'coilT', 'rxL', 'rxCoilDist', 'ncT', 'batCapacity', 'batVoltage', 'batMaxC', 'sysPower', 'magCount', 'magW', 'magT']
+        .forEach(id => setValue(id, state[id]));
     
     // 電流與能量更新
     const chargeCurrentmA = state.batCapacity * state.batMaxC;
@@ -155,13 +160,9 @@ function syncUIInputs() {
     const batEnergyWh = (state.batVoltage * state.batCapacity) / 1000;
     const timeHr = chargeCurrentmA > 0 ? (state.batCapacity / chargeCurrentmA * 1.2) : 1.5;
     
-    const elCurrmA = document.getElementById('chargeCurrentmA');
-    if(elCurrmA) elCurrmA.value = chargeCurrentmA;
-    const elCurrA = document.getElementById('chargeCurrentA');
-    if(elCurrA) elCurrA.value = chargeCurrentA;
-    const elWh = document.getElementById('batEnergyWh');
-    if(elWh) elWh.value = batEnergyWh.toFixed(3) + ' Wh';
-    const elTime = document.getElementById('targetChargeTimeHr');
-    if(elTime) elTime.value = timeHr.toFixed(1);
+    setValue('chargeCurrentmA', chargeCurrentmA);
+    setValue('chargeCurrentA', chargeCurrentA);
+    setValue('batEnergyWh', batEnergyWh.toFixed(3) + ' Wh');
+    setValue('targetChargeTimeHr', timeHr.toFixed(1));
 }
 

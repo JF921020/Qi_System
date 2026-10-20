@@ -5,8 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block page_title %}{{ title }} 管理{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'main/qi-tool.css' %}">
-    <link rel="stylesheet" href="{% static 'ICmanage/ic-manager.css' %}?v=20261011-2">
+    <link rel="stylesheet" href="{% static 'main/qi-tool.css' %}?v={{ asset_version }}">
+    <link rel="stylesheet" href="{% static 'ICmanage/ic-manager.css' %}?v={{ asset_version }}">
     <link rel="stylesheet" href="{% static 'main/account-menu.css' %}?v=20261007-1">
     <script src="{% static 'main/account-menu.js' %}" defer></script>
 </head>
@@ -18,6 +18,9 @@
         {% if request.resolver_match.namespace == 'ICmanage' %}
         <a class="nav-item{% if kind == 'rx' %} active{% endif %}" href="{% url 'ICmanage:ic-list' 'rx' %}"{% if kind == 'rx' %} aria-current="page"{% endif %}>🔌 RX IC</a>
         <a class="nav-item{% if kind == 'charger' %} active{% endif %}" href="{% url 'ICmanage:ic-list' 'charger' %}"{% if kind == 'charger' %} aria-current="page"{% endif %}>🔋 Charger IC</a>
+        {% elif request.resolver_match.namespace == 'history' %}
+        <a class="nav-item{% if request.resolver_match.url_name == 'list' %} active{% endif %}" href="{% url 'history:list' %}">💾 機型列表</a>
+        <a class="nav-item{% if request.resolver_match.url_name == 'create' %} active{% endif %}" href="{% url 'history:create' %}">＋ 新增機型</a>
         {% endif %}
     </nav>
     {% include 'main/account_menu.html' %}

@@ -10,7 +10,8 @@ from urllib.parse import urlencode
 from django.conf import settings
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
-TOKEN_URL = "https://oauth2.googleapis.com/token"
+# Bandit B105 false positive: a public OAuth endpoint URL, not a credential.
+TOKEN_URL = "https://oauth2.googleapis.com/token"  # nosec B105
 
 logger = logging.getLogger(__name__)
 

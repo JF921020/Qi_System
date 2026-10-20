@@ -1,0 +1,46 @@
+{% extends 'history/base.html' %}
+{% block content %}
+<p class="eyebrow">HISTORY DATABASE / {% if item %}EDIT{% else %}NEW{% endif %}</p>
+<h1>{% if item %}編輯 {{ item.model }}{% else %}新增機型{% endif %}</h1>
+<p class="hint">量測人員 ID：{% if item %}{% if item.measured_by %}<strong>{{ item.measured_by.public_id }}</strong>（{{ item.measured_by.username }}）{% else %}未記錄{% endif %}{% else %}<strong>{{ user.platform_user.public_id|default:'—' }}</strong>（儲存時自動記錄目前登入者，之後不可修改）{% endif %}</p>
+{% if item %}
+<section class="editor coil-manager" aria-labelledby="coil-heading">
+    <h2 id="coil-heading">線圈圖片（{{ images|length }} 張）</h2>
+    {% if images %}<ul class="coil-grid">{% for image in images %}
+        <li><a href="{% url 'history:image' image.pk %}" target="_blank" rel="noopener"><img src="{% url 'history:image' image.pk %}" alt="{{ item.model }} 線圈圖片 {{ forloop.counter }}" loading="lazy"></a>
+            <small>{{ image.filename|default:'—' }}<br>{{ image.width }}×{{ image.height }} · {{ image.size|filesizeformat }}</small>
+            <form method="post" action="{% url 'history:image-delete' item.pk image.pk %}">{% csrf_token %}<button class="danger-button" type="submit">刪除</button></form></li>
+    {% endfor %}</ul>{% else %}<p class="hint">尚未上傳圖片，可在下方「新增線圈圖片」選取檔案後儲存。</p>{% endif %}
+</section>
+{% endif %}
+<form class="editor" method="post" enctype="multipart/form-data">
+    {% if not item %}<p id="prefill-note" class="hint" hidden>已帶入效能計算頁最後一次計算的電池與線圈規格，請確認後再儲存。</p>{% endif %}
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}<div class="field">{{ field.label_tag }}{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endfor %}
+    <div class="actions"><button type="submit">儲存</button><a href="{% url 'history:list' %}">返回列表</a></div>
+</form>
+{% if not item and not form.is_bound %}<script>
+// 新增機型時，IC 型號預設跟隨效能計算頁目前的選擇（主頁以 sessionStorage 記住 IC 代碼）。
+document.querySelectorAll('select[data-follow-main]').forEach(select => {
+    let saved = null;
+    try { saved = sessionStorage.getItem('qi-tool:' + select.dataset.followMain); } catch { return; }
+    if (saved && Array.from(select.options).some(option => option.value === saved)) select.value = saved;
+});
+// 電池與線圈規格預先填入效能計算頁最後一次計算的數值，只填空白欄位，可再修改。
+(() => {
+    let prefill = null;
+    try { prefill = JSON.parse(sessionStorage.getItem('qi-tool:history-prefill') || 'null'); } catch { return; }
+    if (!prefill || typeof prefill !== 'object') return;
+    let filled = 0;
+    Object.entries(prefill).forEach(([name, value]) => {
+        const input = document.getElementById('id_' + name);
+        if (!input || value === null || value === '') return;
+        // c_rate 的 1.0 只是欄位預設值，也一併覆蓋；其他欄位已有內容時保留。
+        if (input.value === '' || name === 'c_rate') { input.value = value; filled++; }
+    });
+    const note = document.getElementById('prefill-note');
+    if (filled && note) note.hidden = false;
+})();
+</script>{% endif %}
+{% endblock %}

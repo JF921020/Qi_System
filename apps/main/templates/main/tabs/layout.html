@@ -1,0 +1,44 @@
+                <div id="view-layout" class="view-content">
+                    <!-- HUD 浮動列：合併奈米晶尺寸與Z軸預估尺寸資訊，取代原本分開上下兩處顯示 -->
+                    <div class="eff-hud-bar">
+                        <div class="eff-hud-item">奈米晶尺寸: <span id="hudNcSize" style="color:#334155; font-weight:800;">-- mm</span></div>
+                        <div class="eff-hud-item">Z 軸預估總高: <span id="hudZSum" style="color:var(--primary); font-weight:800;">-- mm</span></div>
+                        <div class="eff-hud-item">Rx 線圈距離: <span id="hudCoilPos" style="color:var(--warning); font-weight:800;">-- mm</span></div>
+                    </div>
+
+                    <!-- TOP View -->
+                    <div class="layout-subview" style="border-bottom: 2px solid #e2e8f0;">
+                        <div class="view-label">TOP View</div>
+                        <div style="flex-grow: 1; width: 100%; position: relative; overflow:hidden;">
+                            <canvas id="topCanvas_Layout"></canvas>
+                        </div>
+                        <div class="legend-container">
+                            <span style="color:#add8e6;">■ Tx 磁鐵環</span> <span style="color:#cbd5e1;">|</span>
+                            <span style="color:#ff69b4;">■ Tx 線圈</span> <span style="color:#cbd5e1;">|</span>
+                            <span style="color:var(--warning);">■ 線圈</span>
+                            <span id="topMagLegend" style="display:none;">
+                                <span style="color:#cbd5e1;"> | </span><span style="color:var(--danger)">■ N極</span>
+                                <span style="color:#cbd5e1;"> | </span><span style="color:var(--s-pole)">■ S極</span>
+                                <span style="color:#cbd5e1;"> | </span><span style="color:var(--sus-dash);">- - 導磁片</span>
+                            </span>
+                            <span style="color:#cbd5e1;"> | </span><span style="color:#334155;">━ 奈米晶</span>
+                        </div>
+                    </div>
+                    <!-- Z-Stack View -->
+                    <div class="layout-subview">
+                        <div class="view-label">Z-Stack (機構堆疊剖面)</div>
+                        <div style="flex-grow: 1; width: 100%; position: relative; overflow:hidden; background-color: #fafafa;">
+                            <canvas id="zCanvas"></canvas>
+                        </div>
+                        <div class="legend-container">
+                            <span style="color:#94a3b8;">■ 外殼底</span> <span style="color:#cbd5e1;">|</span> 
+                            <span style="color:var(--warning);">■ 線圈</span> <span style="color:#cbd5e1;">|</span> 
+                            <span id="zMagLegend" style="display:none;">
+                                <span style="color:var(--danger)">■ N極</span> <span style="color:#cbd5e1;">|</span> 
+                                <span style="color:var(--s-pole)">■ S極</span> <span style="color:#cbd5e1;">|</span> 
+                                <span style="color:var(--sus-color);">■ 導磁片</span> <span style="color:#cbd5e1;">|</span>
+                            </span>
+                            <span style="color:#1e293b;">■ 奈米晶屏蔽</span>
+                        </div>
+                    </div>
+                </div>

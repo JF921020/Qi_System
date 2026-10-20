@@ -8,15 +8,16 @@
 - **IC 資料庫**：保存型號、電壓、曲線或固定效率、來源與最後修改者；Rx IC 與 Charger IC 分開管理。
 - **多電壓匯入**：既有電壓不覆蓋，新電壓可繼續新增，重複項目以紅字提示。
 - **曲線工作台**：搜尋 X 值、依 X 遞增顯示資料、分頁及即時繪圖。
+- **歷史數據**：機型規格與線圈圖片存於資料庫，由管理者手動新增；Rx／Charger IC 關聯到 IC 管理的設定，卡片依該曲線查表效率。
 - **帳號權限**：計算頁與 IC 清單公開，資料寫入限管理者。
 
-資料庫保存 IC 設定與平台帳號，不保存上傳的原始檔案。數位化工具的自訂曲線僅供當次計算；歷史展示資料與圖片另由前端 JavaScript、瀏覽器 localStorage 處理，不代表整份計算專案已存入資料庫。
+資料庫保存 IC 設定、歷史機型（含線圈圖片 BLOB）與平台帳號，不保存 IC 匯入用的原始 Excel/CSV。數位化工具的自訂曲線僅供當次計算，不代表整份計算專案已存入資料庫。
 
 ## 本機啟動（Windows／PowerShell）
 
 ### 1. 準備環境
 
-需要 Python、MySQL 或 MariaDB。執行 JavaScript 測試另需 Node.js；網站本身不需要啟動 Vue／Vite 或執行前端建置。
+需要 Python、Microsoft SQL Server 2017 以上（含 Express）與 [Microsoft ODBC Driver 18 for SQL Server](https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server)。執行 JavaScript 測試另需 Node.js；網站本身不需要啟動 Vue／Vite 或執行前端建置。
 
 以下命令均在包含 `manage.py` 的專案根目錄執行。`requirements.txt` 尚未完整鎖定套件版本，部署前請確認選用的 Python 與實際安裝套件相容。
 
@@ -27,13 +28,20 @@ python -m venv venv
 
 ### 2. 建立資料庫與環境設定
 
-在 MySQL／MariaDB 建立資料庫，並配置可存取它的應用程式帳號：
+在 SQL Server 建立資料庫與 SQL 登入帳號（SQL Server 須啟用「SQL Server 及 Windows 驗證模式」與 TCP/IP）。文字欄位使用 `nvarchar`，中文不受資料庫定序影響；請保留不分大小寫的定序（`_CI_`），與程式的機型、型號重複判斷一致：
 
 ```sql
-CREATE DATABASE qi_platform
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE qi_platform COLLATE Chinese_Taiwan_Stroke_CI_AS;
+GO
+CREATE LOGIN qi_app WITH PASSWORD = '請替換為強密碼';
+GO
+USE qi_platform;
+CREATE USER qi_app FOR LOGIN qi_app;
+ALTER ROLE db_owner ADD MEMBER qi_app;
+GO
 ```
+
+`db_owner` 讓 `migrate` 能建立資料表；執行 Django 測試另需 `CREATE DATABASE` 權限（`ALTER SERVER ROLE dbcreator ADD MEMBER qi_app;`）。
 
 首次設定時複製範本；已有 `.env` 時直接編輯，避免覆蓋：
 
@@ -44,11 +52,15 @@ Copy-Item .env.example .env
 填入實際設定，以下帳號、密碼與金鑰都是待替換欄位：
 
 ```dotenv
+DB_ENGINE=mssql
 DB_NAME=qi_platform
-DB_USER=你的資料庫帳號
+DB_USER=qi_app
 DB_PASSWORD=你的資料庫密碼
 DB_HOST=127.0.0.1
-DB_PORT=3306
+DB_PORT=1433
+DB_ODBC_DRIVER=ODBC Driver 18 for SQL Server
+DB_ENCRYPT=true
+DB_TRUST_SERVER_CERTIFICATE=
 DJANGO_DEBUG=true
 DJANGO_SECRET_KEY=你的隨機金鑰
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
@@ -60,6 +72,18 @@ FORCE_SCRIPT_NAME=
 ```powershell
 .\venv\Scripts\python.exe -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
+
+具名執行個體（如 SQL Server Express）可填 `DB_HOST=127.0.0.1\SQLEXPRESS` 並將 `DB_PORT` 留白，此時需啟動 SQL Server Browser 服務。ODBC Driver 18 預設加密連線，伺服器若只有自簽憑證，內網可設 `DB_TRUST_SERVER_CERTIFICATE=true`；正式環境建議安裝受信任憑證。不想在伺服器安裝 ODBC Driver 時，可設 `DB_PYTHON_DRIVER=mssql_python` 改用 pip 內附驅動。
+
+資料庫與帳號建好後，也可以用 `setup-mssql.ps1` 一次完成 `.env` 的 DB 設定（原檔備份為 `.env.mariadb.bak`）、安裝套件、測試連線與 `migrate`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup-mssql.ps1 -Server "localhost\SQLEXPRESS" -User qi_app -TrustServerCertificate
+```
+
+未安裝 ODBC Driver 18 時腳本會自動改用 `mssql_python` 內附驅動；`-TrustServerCertificate` 僅適用本機或內網自簽憑證。
+
+仍要連舊 MySQL／MariaDB 時設 `DB_ENGINE=mysql`、`DB_PORT=3306`，並改裝 `pip install -r requirements-mysql.txt`。
 
 `.env` 已排除於 Git；不要將真實密碼或 OAuth 憑證填入 `.env.example`。
 
@@ -203,6 +227,17 @@ current_ma,efficiency_percent
 - 重複電壓的內容仍須通過解析驗證；資料錯誤或新設定名稱衝突會阻止整批新增。
 - 新增使用資料庫交易，儲存失敗會回滾。同時匯入產生衝突時可能需要重試。
 
+## 歷史數據管理
+
+管理者由帳號選單「💾 歷史數據管理」或歷史數據分頁的「⚙ 管理歷史數據」進入 `/history/manage/`（檢視者與訪客無法進入）。
+
+- **手動新增／編輯**：填寫機型規格，Rx IC、Charger IC 型號從 IC 管理的設定中選擇；新增時預設為效能計算頁目前選擇的型號；電池（容量、電壓、C-rate、充電時數）與線圈規格（Type、尺寸、Ls、Q、DCR，隔磁片固定填 NCS）也會預先填入效能計算頁最後一次計算的數值（同一瀏覽器分頁內由 sessionStorage 記住），可再修改。充電電流＝容量 × C-rate ÷ 1000、功率＝電流 × 電壓，由系統計算。
+- **量測人員 ID**：新增機型時自動記錄目前登入者的平台使用者 ID，表單不可修改，之後編輯也不會變更；歷史數據表格與卡片只對登入者顯示。
+- **線圈圖片**：在新增或編輯頁一次選取多張，PNG／JPEG／WebP／GIF，單張 3 MB 以內、每機型最多 8 張；伺服器以 Pillow 驗證確實是圖片後存入資料庫（`history_coilimage.data`，SQL Server 為 `varbinary(max)`，MySQL 為 `LONGBLOB`）。圖片經 `/history/images/<id>` 提供，僅登入者可讀取。
+- **刪除**：刪除機型會一併刪除其圖片；刪除 IC 設定時，歷史資料保留，關聯改為「未關聯」。
+
+歷史數據分頁的資料由 `index` 以 `json_script`（`#qi-history`）提供，未登入者看得到規格但看不到圖片網址。
+
 ## 曲線與計算方式
 
 工作台使用 SVG 繪圖，X 軸固定從 0 到搜尋結果的最大 X 值，分成 10 格；最大值為 0 時只顯示零刻度。Y 軸為效率 0～100%。搜尋影響圖表範圍，表格分頁不影響；超過 300 點時保留完整連線，但不逐點畫圓點。
@@ -229,11 +264,12 @@ Server 的 `.env` 須填入正式資料庫、Google 憑證及下列值：
 DJANGO_DEBUG=false
 DJANGO_SECRET_KEY=正式環境專用金鑰
 DJANGO_ALLOWED_HOSTS=qi.example.com,localhost,127.0.0.1
+DJANGO_HTTPS=true
 GOOGLE_OAUTH_REDIRECT_URI=https://qi.example.com/accounts/google/callback/
 FORCE_SCRIPT_NAME=
 ```
 
-`DJANGO_ALLOWED_HOSTS` 只填主機名稱，不含協定、埠號或路徑。`DEBUG=false` 時未提供金鑰，程式會拒絕啟動。
+`DJANGO_ALLOWED_HOSTS` 只填主機名稱，不含協定、埠號或路徑。未設定 `DJANGO_DEBUG` 時視為 `false`；`DEBUG=false` 時未提供金鑰，程式會拒絕啟動。金鑰請另外產生（例如 `python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"`），不可沿用 Git 歷史中出現過的值。
 
 備份既有資料庫後，在專案根目錄執行：
 
@@ -246,17 +282,15 @@ FORCE_SCRIPT_NAME=
 
 `-UrlScheme https` 會傳入 Waitress 的 `--url-scheme=https`，適用於所有公開流量經 IIS HTTPS、HTTP 在 IIS 先轉向 HTTPS 的情境；此參數不會讓 Waitress 自行提供 TLS。IIS 須保留原始 Host，將路徑與查詢參數轉送至本機 8000 埠。其他代理架構請依 [Waitress 反向代理文件](https://docs.pylonsproject.org/projects/waitress/en/stable/reverse-proxy.html) 設定。
 
-目前 `settings.py` 尚未啟用 Secure Cookie，也未讀取 `DJANGO_SESSION_COOKIE_SECURE` 等環境變數，僅在 `.env` 加入這些名稱不會生效。正式 HTTPS 環境需另在設定中啟用 `SESSION_COOKIE_SECURE`、`CSRF_COOKIE_SECURE`，並依 [Django 部署檢查清單](https://docs.djangoproject.com/en/stable/howto/deployment/checklist/) 處理檢查結果；本機 HTTP 開發不應直接套用只允許 HTTPS 的設定。
+`DJANGO_HTTPS=true` 會啟用 `SESSION_COOKIE_SECURE`、`CSRF_COOKIE_SECURE`、`SECURE_SSL_REDIRECT` 與 HSTS（預設 3600 秒）。須搭配 `-UrlScheme https`，Django 才會把經 IIS 轉入的請求視為 HTTPS，否則會不斷轉向。若由 IIS 負責 HTTP→HTTPS 轉向，可加 `DJANGO_SSL_REDIRECT=false`；確認整個網域長期只走 HTTPS 後，再以 `DJANGO_HSTS_SECONDS=31536000` 拉長 HSTS（瀏覽器會記住，難以撤回）。本機 HTTP 開發不要設定 `DJANGO_HTTPS`。
 
 以 Windows 服務包裝工具管理 Waitress：執行檔設為 `<專案路徑>\venv\Scripts\waitress-serve.exe`，IIS HTTPS 部署參數設為 `--listen=127.0.0.1:8000 --url-scheme=https config.wsgi:application`。設定專案根目錄為工作目錄、自動啟動、失敗重啟與日誌。服務啟動前先停止手動執行的 Waitress，避免 8000 埠衝突。IIS 憑證、反向代理與服務註冊須在 Server 另行完成。
 
 ## Linux 部署與靜態檔案
 
-Ubuntu 首次安裝 `mysqlclient` 前可能需要系統編譯依賴：
+Linux 需先依 [Microsoft 文件](https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server) 安裝 ODBC Driver 18（`msodbcsql18` 與 `unixodbc`），或在 `.env` 設 `DB_PYTHON_DRIVER=mssql_python` 省略此步：
 
 ```bash
-sudo apt-get update
-sudo apt-get install -y python3-dev default-libmysqlclient-dev build-essential pkg-config
 python3 -m venv venv
 ./venv/bin/python -m pip install -r requirements.txt
 ./venv/bin/python manage.py migrate
@@ -282,11 +316,20 @@ FORCE_SCRIPT_NAME=/proxy/8000
 
 ```powershell
 .\venv\Scripts\python.exe manage.py check
-.\venv\Scripts\python.exe manage.py test apps.main apps.ICmanage apps.accounts config
-node apps/main/testdata/calculation.cjs
-node apps/main/testdata/request_flow.cjs
-node apps/ICmanage/testdata/curve_workbench.cjs
+.\venv\Scripts\python.exe manage.py test apps.main apps.ICmanage apps.accounts apps.history config
 ```
+
+Django 測試會透過 Node.js 一併執行瀏覽器端 JS 測試；也可單獨執行，例如 `node apps/main/tests/js/request_flow.cjs`。
+
+測試檔統一放在各 app 的 `tests/` 套件：
+
+| 位置 | 內容 |
+| --- | --- |
+| `apps/<app>/tests/test_*.py` | Django 測試，`manage.py test` 自動找到 |
+| `apps/<app>/tests/js/*.cjs` | 瀏覽器端 JS 測試（Node.js，無額外依賴） |
+| `apps/<app>/tests/fixtures/` | 測試資料，例如 `curves.json` 原始曲線基準、`legacy_results.json` 舊版計算結果 |
+| `apps/<app>/tests/helpers.py` | 共用輔助：`accounts` 的 Google 登入模擬、`main` 的 JS 計算呼叫 |
+| `config/tests/` | 部署設定與子路徑轉址測試 |
 
 Django 測試會建立測試資料庫，帳號須有對應權限。測試涵蓋計算、Google 登入與權限、CSV／Excel 匯入、重複電壓、交易回滾與曲線互動；不代表正式 Google OAuth、IIS 或實際 Server 已通過驗證。
 
@@ -296,15 +339,17 @@ Django 測試會建立測試資料庫，帳號須有對應權限。測試涵蓋�
 | `DisallowedHost` | `DJANGO_ALLOWED_HOSTS` 與代理傳送的 Host |
 | Google 回呼失敗 | 公開網址、HTTPS、路徑前綴與 OAuth 登記 URI 是否一致 |
 | 匯入後沒有新增資料 | 紅字是否列出全部重複電壓，或存在格式／名稱錯誤 |
-| MySQL 儲存結構錯誤 | 程式與資料庫 migration 是否同步；先備份，再檢查 `showmigrations` |
+| 資料庫儲存結構錯誤 | 程式與資料庫 migration 是否同步；先備份，再檢查 `showmigrations` |
 
-定期備份資料庫，保存平台帳號與 IC 設定；刪除 IC 不會自動恢復原始資料。
+定期備份資料庫，保存平台帳號、IC 設定與歷史數據（含線圈圖片）；刪除 IC 不會自動恢復原始資料。
 
 ## 程式位置
 
 | 路徑 | 用途 |
 | --- | --- |
-| `config/settings.py`、`.env.example` | Django 與環境變數設定 |
+| `config/settings.py`、`.env.example` | Django 與環境變數設定（`DB_ENGINE` 選 SQL Server／MySQL） |
+| `config/db_errors.py` | 解析 SQL Server／MySQL 錯誤代碼，儲存失敗時顯示 |
+| `setup-mssql.ps1` | 切換到 SQL Server：寫入 `.env`、安裝套件、測試連線、`migrate` |
 | `start-server.ps1` | Windows Waitress 啟動腳本，預設 HTTP；IIS HTTPS 使用 `-UrlScheme https` |
 | `config/wsgi.py` | Waitress 使用的 WSGI 入口 |
 | `apps/main/templates/main/index.html` | 主計算頁 |
@@ -315,5 +360,6 @@ Django 測試會建立測試資料庫，帳號須有對應權限。測試涵蓋�
 | `apps/ICmanage/models.py`、`catalog.py` | IC 模型與前端曲線目錄 |
 | `apps/ICmanage/static/ICmanage/curve-workbench.js` | SVG 曲線、軸刻度與點位互動 |
 | `apps/ICmanage/static/ICmanage/ic-manager.css` | 管理頁與圖表樣式 |
+| `apps/history/` | 歷史機型與線圈圖片：模型、管理頁、圖片驗證（`images.py`）、前端資料（`catalog.py`） |
 | `apps/accounts/` | Google 認證、平台帳號與角色同步 |
-| `apps/main/curves.json` | 原始曲線基準，保留作比對 |
+| `apps/<app>/tests/` | 各 app 的 Django 與 JS 測試、測試資料 |

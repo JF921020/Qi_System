@@ -18,12 +18,9 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 10000
 # Labels carry units: never infer percent versus fraction from the magnitude.
 X_COLUMNS = {
-    "Iout (mA)": ("ma", 1),
-    "Iout (A)": ("current", 1),
-    "current_ma": ("ma", 1),
-    "current_a": ("current", 1),
-    "power_w": ("power", 1),
-    "Pout (W)": ("power", 1),
+    "Iout (mA)": "ma", "current_ma": "ma",
+    "Iout (A)": "current", "current_a": "current",
+    "Pout (W)": "power", "power_w": "power",
 }
 EFF_COLUMNS = {"效率（小數）": 100, "efficiency_fraction": 100,
                "效率 (%)": 1, "效率(%)": 1, "efficiency_percent": 1}
@@ -144,7 +141,7 @@ def parse_rows(rows, voltage, excel=False):
             vs = vbats or vs
             if xs and es:
                 # Linear-model sheets contain both Iout and Pout; prefer Iout.
-                currents = [i for i in xs if X_COLUMNS[labels[i]][0] in ("current", "ma")]
+                currents = [i for i in xs if X_COLUMNS[labels[i]] in ("current", "ma")]
                 xs = currents or xs
                 if len(xs) != 1 or len(es) != 1 or len(vs) > 1:
                     raise ValueError("欄位重複，無法判定電流／功率、效率或電壓欄。")
@@ -153,7 +150,7 @@ def parse_rows(rows, voltage, excel=False):
                 voltage_source = labels[vi] if vi is not None else "手動設定"
                 if vi is None and voltage is None:
                     raise ValueError("檔案沒有電壓欄，請填寫匯入電壓（例如 3.8V）。")
-                axis, x_scale = X_COLUMNS[labels[xi]]
+                axis = X_COLUMNS[labels[xi]]
                 efficiency_scale = EFF_COLUMNS[labels[ei]]
                 columns = (xi, ei, vi)
                 continue
@@ -173,7 +170,7 @@ def parse_rows(rows, voltage, excel=False):
         if row[ei] is None or str(row[ei]).strip() == "":
             skipped += 1
             continue
-        x = numeric(row[xi], f"第 {row_number} 列 X") * x_scale
+        x = numeric(row[xi], f"第 {row_number} 列 X")
         label = f"第 {row_number} 列效率"
         if excel:
             eta = displayed_efficiency(row[ei], cells[ei].number_format, efficiency_scale, label)

@@ -1,0 +1,59 @@
+                <div id="view-advisor" class="view-content">
+                    <div class="advisor-subtabbar">
+                        <button id="advisorBtn_diag" class="advisor-tabbtn active" onclick="switchAdvisorTab('diag')">🔍 目前診斷</button>
+                        <button id="advisorBtn_eff" class="advisor-tabbtn" onclick="switchAdvisorTab('eff')">🎯 目標效率反推</button>
+                        <button id="advisorBtn_pwr" class="advisor-tabbtn" onclick="switchAdvisorTab('pwr')">⚡ 目標功率反推</button>
+                        <button id="advisorBtn_space" class="advisor-tabbtn" onclick="switchAdvisorTab('space')">📐 空間反推</button>
+                    </div>
+                    <div class="advisor-body-inline">
+
+                        <!-- Tab 1：目前診斷 -->
+                        <div id="advisorPanel_diag" class="advisor-panel active">
+                            <table class="sim-table">
+                                <tr><th>🎯 目標充電功率 (Target Power)</th><td id="resTargetPower">-- W</td></tr>
+                                <tr><th>⚡ 總輸入功率 (Input Power)</th><td id="resInPower">-- W</td></tr>
+                                <tr style="background:#fef3c7;"><th>🔥 總發熱損耗 (Total Thermal Loss) <span style="font-weight:400; font-size:0.85em; color:#92400e;">※電性損耗(W)，非實測溫升(°C)</span></th><td id="resTotalLoss" style="color:#b45309;">-- W</td></tr>
+                                <tr><th>&nbsp;↳ 線圈損耗 (Coil Loss)</th><td id="resCoilLoss">-- W</td></tr>
+                                <tr><th>&nbsp;↳ IC 轉換總損耗 (IC Loss)</th><td id="resICLoss" style="color:var(--ic-purple);">-- W</td></tr>
+                            </table>
+
+                            <div class="advisor-desc" style="margin-top:14px;">依欄2目前所有參數，從效率、損耗、充電條件、線圈耦合、機構空間五個面向自動診斷，找出RD目前設計需要注意的項目，並標示優先處理順序。</div>
+                            <div id="advisorPriorityBox"></div>
+                            <div id="advisorDiagList"></div>
+                        </div>
+
+                        <!-- Tab 2：目標效率反推 -->
+                        <div id="advisorPanel_eff" class="advisor-panel">
+                            <div class="advisor-desc">輸入希望達成的「線圈效率(%)」，反推需要的k耦合係數 / Qrx，供調整線圈距離、DCR或屏蔽設定參考。</div>
+                            <div class="advisor-inputrow">
+                                <label for="advEffTarget">目標線圈效率(%):</label>
+                                <input type="number" min="0" id="advEffTarget" value="85" step="0.5">
+                                <button onclick="solveTargetEff()">反推</button>
+                            </div>
+                            <div id="advEffResult"></div>
+                        </div>
+
+                        <!-- Tab 3：目標功率反推 -->
+                        <div id="advisorPanel_pwr" class="advisor-panel">
+                            <div class="advisor-desc">輸入希望達成的「充電時數(hr)」，依目前電池容量反推所需充電電流/C-rate/瓦特數。</div>
+                            <div class="advisor-inputrow">
+                                <label for="advTimeTarget">目標充電時數(hr):</label>
+                                <input type="number" min="0" id="advTimeTarget" value="1.5" step="0.1">
+                                <button onclick="solveTargetPower()">反推</button>
+                            </div>
+                            <div id="advPwrResult"></div>
+                        </div>
+
+                        <!-- Tab 4：空間反推 -->
+                        <div id="advisorPanel_space" class="advisor-panel">
+                            <div class="advisor-desc">輸入「Z軸總高度上限(mm)」，依目前奈米晶厚度/磁鐵堆疊等固定項，反推Rx線圈距離的可行上限。</div>
+                            <div class="advisor-inputrow">
+                                <label for="advZTarget">Z總高度上限(mm):</label>
+                                <input type="number" min="0" id="advZTarget" value="4.0" step="0.1">
+                                <button onclick="solveTargetSpace()">反推</button>
+                            </div>
+                            <div id="advSpaceResult"></div>
+                        </div>
+
+                    </div>
+                </div>

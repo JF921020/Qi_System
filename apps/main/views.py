@@ -4,6 +4,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
 from apps.accounts.models import platform_user_of
+from apps.history.catalog import history_catalog
 from apps.ICmanage.catalog import database_catalog
 
 
@@ -18,6 +19,6 @@ def index(request):
     curves, settings = database_catalog()
     scripts = (Path(__file__).parent / "static/main").glob("qi-tool-*.js")
     return render(request, "main/index.html", {
-        "curves": curves, "ic_settings": settings,
+        "curves": curves, "ic_settings": settings, "history": history_catalog(request.user),
         "script_version": max(script.stat().st_mtime_ns for script in scripts),
     })

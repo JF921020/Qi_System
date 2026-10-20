@@ -1,0 +1,7 @@
+{% extends 'history/base.html' %}
+{% block content %}
+<h1>刪除歷史數據</h1>
+<div class="editor"><p>確定刪除「<strong>{{ item.model }}</strong>」{% if item.group %}（{{ item.group }}）{% endif %}？</p>
+<p>將一併刪除 {{ image_count }} 張線圈圖片，此操作無法復原。</p>
+<form method="post">{% csrf_token %}<div class="actions"><button class="danger-button" type="submit">確認刪除</button><a href="{% url 'history:list' %}">取消</a></div></form></div>
+{% endblock %}

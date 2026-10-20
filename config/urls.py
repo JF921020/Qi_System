@@ -28,6 +28,7 @@ urlpatterns = [
     path("accounts/", include("apps.accounts.urls")),
     path("admin/login/", account_views.admin_login_redirect),
     path("", include("apps.ICmanage.urls")),
+    path("", include("apps.history.urls")),
     path("", include("apps.main.urls")),
     path("admin/", admin.site.urls),
 ]

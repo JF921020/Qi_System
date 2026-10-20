@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.models import platform_user_of
+from config.db_errors import describe
 
 from .forms import ICImportForm, ICSettingForm
 from .importer import read_worksheets
@@ -28,7 +29,7 @@ def add_save_error(form, error):
         if ICSetting.objects.filter(conflict, kind=item.kind).exclude(pk=item.pk).exists():
             form.add_error(None, f"{item.name}：此類 IC 已有相同名稱或型號／電壓設定，請編輯既有資料；本次不會覆蓋或新增資料。")
             return
-    code = error.args[0] if error.args and isinstance(error.args[0], int) else "未知"
+    code = describe(error)[0] or "未知"
     logger.error("IC 儲存失敗，資料庫完整性錯誤代碼：%s", code)
     form.add_error(None, "資料庫無法儲存此設定，並非已確認的型號／電壓重複。請確認資料庫結構與程式版本一致，並完成資料庫遷移後重試。")
 

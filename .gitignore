@@ -141,3 +141,4 @@ docs/
 _to_delete/
 backup/
 .qi-tasks-preview.py
+*.png

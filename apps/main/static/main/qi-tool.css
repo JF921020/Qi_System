@@ -193,14 +193,6 @@
             flex-grow: 1;
             min-width: 380px;
         }
-        .tab-bar-container {
-            padding: 8px 14px;
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #fafafa;
-        }
         .tabs {
             display: flex;
             gap: 6px;
@@ -250,23 +242,6 @@
             flex-shrink: 0;
         }
         .eff-hud-item { display: flex; align-items: center; gap: 6px; }
-        .eff-hud-badge { padding: 2px 8px; border-radius: 4px; color: #fff; font-weight: 800; }
-
-        /* 底部診斷列 */
-        .bottom-diag-bar {
-            background: #0f172a;
-            color: #fff;
-            border-radius: 8px;
-            padding: 10px 14px;
-            margin-top: 10px;
-            display: flex;
-            gap: 40px;
-            font-size: 0.8em;
-            flex-shrink: 0;
-        }
-        .diag-item { display: flex; flex-direction: column; }
-        .diag-label { color: #94a3b8; font-size: 0.85em; margin-bottom: 2px; }
-        .diag-val { font-weight: 800; font-size: 1.15em; color: #38bdf8; }
 
         /* 表單元件樣式 */
         .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-bottom: 10px; background: #fff; }
@@ -333,23 +308,12 @@
         .sim-table th, .sim-table td { padding: 7px 10px; border-bottom: 1px solid #e2e8f0; }
         .sim-table th { background: #f8fafc; color: #475569; text-align: left; }
         .sim-table td { font-weight: 700; text-align: right; }
-        .alert-box { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 6px 10px; border-radius: 6px; font-size: 0.78em; margin-top: 6px; display: none; }
-        .alert-box.show { display: block; }
-        .alert-box.warning { background: #fffbeb; border-color: #fde68a; color: #b45309; }
 
         /* 空間架構圖表專用 */
         .layout-subview { flex: 1; width: 100%; position: relative; display: flex; flex-direction: column; min-height: 200px; background: #fff; }
         .view-label { position: absolute; left: 8px; top: 8px; font-weight: 800; color: #475569; font-size: 0.8em; z-index: 10; background: rgba(255,255,255,0.85); padding: 2px 6px; border-radius: 4px; border: 1px solid #e2e8f0; }
         .legend-container { font-size: 0.78em; width: 100%; background: #fafafa; border-top: 1px solid #f1f5f9; padding: 5px 0; text-align: center; line-height: 1.4; flex-shrink: 0; font-weight: 600; }
         canvas { display: block; width: 100%; height: 100%; }
-
-        /* 切換開關 */
-        .toggle-switch { position: relative; display: inline-block; width: 34px; height: 18px; }
-        .toggle-switch input { opacity: 0; width: 0; height: 0; }
-        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .3s; border-radius: 20px; }
-        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 2px; bottom: 2px; background-color: white; transition: .3s; border-radius: 50%; }
-        input:checked + .slider { background-color: var(--primary); }
-        input:checked + .slider:before { transform: translateX(16px); }
 
         /* 規格表格 */
         .advice-table { width: 100%; border-collapse: collapse; font-size: 0.75em; text-align: center; margin-top: 4px; }
@@ -410,6 +374,27 @@
 
         /* ─── 歷史數據：表格/卡片切換 + 機型資料卡 ─── */
         .hist-view-btn { padding: 5px 12px; border: 1px solid var(--border-color); background: #fff; border-radius: 5px; font-size: 0.78em; font-weight: 700; color: #64748b; cursor: pointer; margin-left: 4px; }
+        /* 歷史數據表格：文字靠左、數值靠右對齊並使用等寬數字，單位放在表頭 */
+        .hist-table-wrap { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; }
+        .hist-table { width: 100%; min-width: 1100px; border-collapse: collapse; font-size: 0.8em; color: #334155; }
+        .hist-table th, .hist-table td { padding: 9px 12px; border-bottom: 1px solid #eef2f7; text-align: left; vertical-align: middle; white-space: nowrap; }
+        .hist-table thead th { background: #f8fafc; color: #64748b; font-size: 0.92em; font-weight: 700; border-bottom: 1px solid #e2e8f0; }
+        .hist-table thead th small { display: block; font-weight: 500; color: #94a3b8; font-size: 0.85em; }
+        .hist-table .hist-group-row th.hist-group { text-align: center; color: #475569; border-bottom: 2px solid #cbd5e1; border-left: 1px solid #e2e8f0; padding: 6px 12px; }
+        .hist-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .hist-table .group-start { border-left: 1px solid #e2e8f0; }
+        .hist-table th.hist-model { position: sticky; left: 0; z-index: 1; background: #fff; font-weight: 700; color: #1e293b; min-width: 110px; }
+        .hist-table thead th.hist-model { z-index: 2; background: #f8fafc; vertical-align: bottom; }
+        .hist-table th.hist-model small { display: block; font-weight: 400; color: #94a3b8; font-size: 0.88em; margin-top: 2px; }
+        .hist-table tbody tr:nth-child(even) td, .hist-table tbody tr:nth-child(even) th { background: #fafbfc; }
+        .hist-table tbody tr:hover td, .hist-table tbody tr:hover th { background: #eff6ff; }
+        .hist-table td.empty { color: #cbd5e1; }
+        .hist-table td.hist-eff { font-weight: 700; color: #15803d; }
+        .hist-table td.hist-eff.empty { color: #cbd5e1; font-weight: 400; }
+        .hist-table .hist-measurer { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.95em; }
+        .hist-table thead th.hist-measurer { font-family: inherit; vertical-align: bottom; }
+        .hist-table td.hist-empty { text-align: center; color: #64748b; padding: 18px; }
+        a.hist-view-btn { display: inline-block; text-decoration: none; }
         .hist-view-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
         .hcard { background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); overflow: hidden; border: 1px solid var(--border-color); margin-bottom: 18px; }
         .hcard-header { background: linear-gradient(135deg, #1e293b, #334155); color: #fff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; }
@@ -443,7 +428,6 @@
         .hcoil-addbtn { width: 78px; height: 78px; border: 2px dashed #cbd5e1; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1.6em; color: #94a3b8; cursor: pointer; background: #fff; flex-shrink: 0; }
         .hcoil-addbtn:hover { border-color: var(--primary); color: var(--primary); }
         .hcoil-addbtn input[type=file] { display: none; }
-        .hcoil-uploadcol input[type=file] { font-size: 0.72em; }
         .coil-lightbox-overlay { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.75); z-index: 300; align-items: center; justify-content: center; }
         .coil-lightbox-box { background: #fff; border-radius: 10px; padding: 14px; max-width: 90vw; max-height: 88vh; display: flex; flex-direction: column; }
         .coil-lightbox-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -451,16 +435,11 @@
         .coil-lightbox-head button { background: none; border: none; font-size: 1.3em; cursor: pointer; color: #64748b; }
         .coil-lightbox-box img { max-width: 82vw; max-height: 75vh; object-fit: contain; }
 
-        /* ─── 資料庫分頁：管理者登入 / 模式徽章 (UI/UX 預覽用) ─── */
-        .hist-preview-banner { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 12px; font-size: 0.76em; color: #1e40af; line-height: 1.6; margin-bottom: 10px; }
+        /* ─── 資料庫分頁 ─── */
         .hist-filter-bar { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; background: #f8fafc; border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
         .hist-filter-item { display: flex; flex-direction: column; gap: 3px; }
         .hist-filter-item label { font-size: 0.7em; font-weight: 700; color: #64748b; }
         .hist-filter-item select { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 0.8em; min-width: 130px; }
-        .hist-mode-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72em; font-weight: 700; padding: 3px 10px; border-radius: 12px; }
-        .hist-mode-badge.guest { background: #f1f5f9; color: #64748b; }
-        .hist-mode-badge.admin { background: #dcfce7; color: #15803d; }
-        .hist-login-note { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 6px; padding: 8px 10px; font-size: 0.75em; color: #9a3412; line-height: 1.5; }
         .hist-data-tag { display: inline-flex; align-items: center; gap: 3px; font-size: 0.64em; font-weight: 700; padding: 1px 6px; border-radius: 8px; margin-left: 6px; vertical-align: middle; }
         .hist-data-tag.confirmed { background: #dcfce7; color: #15803d; }
         .hist-data-tag.local { background: #fef3c7; color: #b45309; }

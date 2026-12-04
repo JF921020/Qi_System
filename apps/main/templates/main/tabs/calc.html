@@ -3,7 +3,7 @@
                     <div class="pane-col-body">
                     <div class="card" style="border-left: 3px solid var(--bat-green);">
                         <h5>🔋 電池電氣參數 (Battery Spec)</h5>
-                        <div class="ic-tip" style="border-left-color: var(--bat-green); margin-bottom:8px;">✅ 以下6項為Rx IC / Charger IC效率曲線查表所需的完整電氣參數（容量→功率→電壓→電流→倍率→時數，依計算因果順序排列）。</div>
+                        <div class="ic-tip" style="border-left-color: var(--bat-green); margin-bottom:8px;">✅ 充電功率＝電壓×電流，充電電流用於 Rx IC / Charger IC 效率曲線查表。</div>
 
                         <!-- 1. 電池額定容量 (Capacity, mAh) -->
                         <div class="form-group">
@@ -38,14 +38,14 @@
 
                         <div id="chargeCurrentLimits" class="ic-tip" role="status"></div>
 
-                        <!-- 5. 充電倍率 (C-rate) -->
-                        <div class="form-group">
+                        <!-- 5. 充電倍率 (C-rate)：已隱藏，仍由充電電流反推供計算使用 -->
+                        <div class="form-group" style="display:none">
                             <label for="batMaxC">5. 充電倍率 <span class="sub-note">(C-rate)</span>:</label>
                             <input type="number" min="0" id="batMaxC" class="form-control" value="1.0" step="0.1">
                         </div>
 
-                        <!-- 6. 充電時數要求 -->
-                        <div class="form-group">
+                        <!-- 6. 充電時數要求：已隱藏 -->
+                        <div class="form-group" style="display:none">
                             <label for="targetChargeTimeHr">6. 充電時數要求 <span class="sub-note">(Charging Time, CC-CV hr)</span>:</label>
                             <input type="number" min="0" id="targetChargeTimeHr" class="form-control" value="1.5" step="0.1">
                         </div>
@@ -99,7 +99,7 @@
                             <input type="text" id="rxIcEff" class="form-control" value="85.0" disabled>
                         </div>
                         <div id="rxTip" class="ic-tip">💡 型號與效率由 IC 管理的資料庫設定提供。</div>
-                        <button type="button" class="btn-calc" style="background:#334155; margin-top:10px; font-size:0.85em;" onclick="openDigitizer('rx')">➕ 新增自訂型號 (上傳Efficiency Curve JPG並數位化)</button>
+                        <button type="button" class="btn-calc" style="display:none; background:#334155; margin-top:10px; font-size:0.85em;" onclick="openDigitizer('rx')">➕ 新增自訂型號 (上傳Efficiency Curve JPG並數位化)</button>
                     </div>
                     </div>
                 </div>
@@ -124,7 +124,7 @@
                             <input type="text" id="chargerIcEff" class="form-control" value="92.0" disabled>
                         </div>
                         <div id="chargerTip" class="ic-tip" style="border-left-color: var(--ic-teal);">💡 型號與效率由 IC 管理的資料庫設定提供。</div>
-                        <button type="button" class="btn-calc" style="background:#334155; margin-top:10px; font-size:0.85em;" onclick="openDigitizer('charger')">➕ 新增自訂型號 (上傳Efficiency Curve JPG並數位化)</button>
+                        <button type="button" class="btn-calc" style="display:none; background:#334155; margin-top:10px; font-size:0.85em;" onclick="openDigitizer('charger')">➕ 新增自訂型號 (上傳Efficiency Curve JPG並數位化)</button>
                     </div>
                     </div>
                 </div>
@@ -189,17 +189,17 @@
                         <div class="param-group-label">📥 輸入數值</div>
                         <div class="grid-2">
                             <div class="form-group"><label for="rxL">感值 Ls (μH):</label><input type="number" min="0" id="rxL" class="form-control" value="14.70" step="0.01"></div>
-                            <div class="form-group"><label for="rxCoilDist">Rx線圈距離 (mm):</label><input type="number" min="0" id="rxCoilDist" class="form-control" value="2.0" step="0.05"></div>
+                            <div class="form-group"><label for="rxCoilDist">Rx線圈距離 (mm):</label><input type="number" min="0" id="rxCoilDist" class="form-control" value="2.0" step="0.05" disabled style="background:#f1f5f9;"></div>
                         </div>
 
                         <div class="param-group-label">📊 量測數值</div>
                         <div class="grid-2">
-                            <div class="form-group"><label for="rxR">DCR基準值 rxR (mΩ):</label><input type="number" min="0" id="rxR" class="form-control" value="270" step="1"></div>
+                            <div class="form-group"><label for="rxR">DCR基準值 rxR (mΩ):</label><input type="number" min="0" id="rxR" class="form-control" value="270" step="1" disabled style="background:#f1f5f9;"></div>
                             <div class="form-group"><label for="qVal">Q 值 (計算輸出):</label><input type="number" min="0" id="qVal" class="form-control" value="30" step="1" disabled style="background:#f1f5f9;"></div>
                         </div>
                         <div class="grid-2">
                             <div class="form-group"><label for="rxACR">ACR (計算輸出, mΩ):</label><input type="number" min="0" id="rxACR" class="form-control" value="320" disabled style="background:#f1f5f9;"></div>
-                            <div class="form-group"><label for="kVal">k 耦合係數 (手動輸入):</label><input type="number" min="0" id="kVal" class="form-control" value="0.68" step="0.01"></div>
+                            <div class="form-group"><label for="kVal">k 耦合係數:</label><input type="number" min="0" id="kVal" class="form-control" value="0.68" step="0.01" disabled style="background:#f1f5f9;"></div>
                         </div>
                     </div>
                     </div>

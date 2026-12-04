@@ -1,6 +1,6 @@
 <!-- 紀錄／編輯歷史數據 Modal（僅管理者）：送出後直接寫入資料庫並更新「💾 歷史數據」分頁 -->
 <div id="histModal" class="advisor-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="histModalTitle">
-  <div class="dig-modal-content hist-modal-content">
+    <div class="dig-modal-content hist-modal-content">
     <div class="advisor-header">
         <div class="advisor-header-title" id="histModalTitle">💾 紀錄到歷史數據</div>
         <button type="button" class="advisor-close-btn" onclick="closeHistoryModal()" aria-label="關閉">&times;</button>
@@ -8,18 +8,30 @@
     <form id="histForm" class="hist-form" novalidate onsubmit="submitHistoryRecord(event)">
         <p id="histModalHint" class="hist-modal-hint">已帶入效能計算頁目前的電池、線圈與 IC 設定，填入機型名稱後即可儲存。</p>
         <p id="histFormMessage" class="hist-form-message" role="alert" hidden></p>
-        <div class="hist-form-grid">
-        {% for field in history_form %}
-            <div class="hist-form-field{% if field.name == 'notes' or field.name == 'images' %} wide{% endif %}">
-                <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required" aria-hidden="true">*</span>{% endif %}</label>
-                {{ field }}
-                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
-                <small class="hist-field-error" data-error-for="{{ field.name }}" hidden></small>
+        {% for title, fields in history_form.sections %}
+        <fieldset class="hist-form-section">
+            <legend>{{ title }}</legend>
+            <div class="hist-form-grid">
+            {% if forloop.first %}
+                <div class="hist-form-field">
+                    <label for="histMeasurer">量測人員</label>
+                    <output id="histMeasurer" class="hist-measurer-display"></output>
+                    <small>自動帶入新增此筆數據的登入者，不可修改；只有此人可以檢視、編輯或刪除這筆數據。</small>
+                </div>
+            {% endif %}
+            {% for field in fields %}
+                <div class="hist-form-field{% if field.name == 'images' %} wide{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="required" aria-hidden="true">*</span>{% endif %}</label>
+                    {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    <small class="hist-field-error" data-error-for="{{ field.name }}" hidden></small>
+                </div>
+            {% endfor %}
             </div>
+        </fieldset>
         {% endfor %}
-        </div>
         <div id="histExistingImages" class="hist-existing-images" hidden>
-            <div class="hfield-label">已上傳的線圈圖片（刪除會立即生效）</div>
+            <div class="hfield-label">已上傳的線圈圖片／文件（刪除會立即生效）</div>
             <div id="histExistingImageList" class="hist-existing-image-list"></div>
         </div>
         <div class="hist-form-actions">

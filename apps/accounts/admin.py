@@ -5,11 +5,11 @@ from .models import PlatformUser
 
 @admin.register(PlatformUser)
 class PlatformUserAdmin(admin.ModelAdmin):
-    list_display = ("public_id", "username", "email", "role", "is_active", "created_at", "last_login_at")
-    list_filter = ("role", "is_active")
+    list_display = ("public_id", "username", "email", "is_active", "last_login_at")
+    list_filter = ("is_active",)
     search_fields = ("public_id", "username", "email")
-    readonly_fields = ("public_id", "google_sub", "created_at", "last_login_at")
-    fields = ("public_id", "email", "username", "role", "is_active", "google_sub", "created_at", "last_login_at")
+    readonly_fields = ("public_id", "email", "created_at", "last_login_at")
+    fields = ("public_id", "username", "email", "is_active", "created_at", "last_login_at")
 
     def has_add_permission(self, request):
         return False  # Accounts are created only by verified Google sign-in.

@@ -6,6 +6,7 @@ from urllib.parse import urljoin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from apps.accounts.tests.helpers import manager_user
 from django.test import Client, TestCase
 from django.urls import reverse
 from openpyxl import Workbook
@@ -18,7 +19,7 @@ from ..models import ICSetting
 
 class ICManagementTests(TestCase):
     def setUp(self):
-        self.manager = get_user_model().objects.create_user(username="manager", is_staff=True)
+        self.manager = manager_user("manager")
         self.client.force_login(self.manager)
 
     def test_live_search_and_sorting(self):
@@ -117,7 +118,7 @@ class ICManagementTests(TestCase):
                                                 mode="fixed", efficiency=80)
             response = self.client.post(reverse("ICmanage:ic-edit", args=[kind, existing.pk]), self.data())
             self.assertEqual(response.status_code, 302)
-            item = ICSetting.objects.get(kind=kind, name="測試設定")
+            item = ICSetting.objects.get(kind=kind, name="TEST-01")
             self.assertEqual(item.points, [[0, 60], [2, 80], [4, 90]])
             self.assertContains(self.client.get(reverse("main:index")), item.code)
             field = "rxIc" if kind == "rx" else "chargerIc"
@@ -128,7 +129,7 @@ class ICManagementTests(TestCase):
             edit_url = reverse("ICmanage:ic-edit", args=[kind, item.pk])
             self.assertEqual(self.client.post(edit_url, self.data(name="已改名", mode="fixed", efficiency="77", points="")).status_code, 302)
             item.refresh_from_db()
-            self.assertEqual(item.name, "已改名")
+            self.assertEqual(item.name, "TEST-01")  # 送出的設定名稱一律忽略
             self.assertEqual(item.points, [])
             result = main_tests.calculate_js(payload["state"], self.client.get(reverse("main:index")).context["curves"])
             self.assertEqual(result[field + "Eff"], 77)
@@ -151,7 +152,7 @@ class ICManagementTests(TestCase):
             {"mode": "fixed", "efficiency": "NaN"},
             {"mode": "fixed", "efficiency": "101"},
             {"mode": "fixed", "efficiency": ""},
-            {"name": ""}, {"axis": "unknown"},
+            {"model_number": ""}, {"axis": "unknown"},
         ]
         for values in invalid:
             with self.subTest(values=values):
@@ -162,8 +163,9 @@ class ICManagementTests(TestCase):
         self.client.post(url, self.data())
         other = ICSetting.objects.filter(kind="rx").exclude(pk=item.pk).first()
         response = self.client.post(reverse("ICmanage:ic-edit", args=["rx", other.pk]), self.data())
-        self.assertIn("name", response.context["form"].errors)
-        self.assertEqual(ICSetting.objects.filter(name="測試設定").count(), 1)
+        self.assertIn("model_number", response.context["form"].errors)
+        self.assertContains(response, "已有名稱為「TEST-01」的設定")
+        self.assertEqual(ICSetting.objects.filter(name="TEST-01").count(), 1)
 
     def test_manager_access_csrf_and_kind_isolation(self):
         item = ICSetting.objects.get(code="cps4019")
@@ -176,6 +178,28 @@ class ICManagementTests(TestCase):
         for url in urls:
             self.assertEqual(secure.post(url, self.data()).status_code, 403)
         self.assertEqual(ICSetting.objects.count(), 12)
+
+    def test_setting_name_is_read_only_and_follows_model_and_voltage(self):
+        run(["node", "-e", "const {settingName: f} = require(process.argv[1]); const a = require('assert');"
+             "a.strictEqual(f(' CPS4019 ', '3.8'), 'CPS4019_3.8V'); a.strictEqual(f('A', '5.0'), 'A_5V');"
+             "a.strictEqual(f('A', ''), 'A');",
+             str(Path(__file__).parents[1] / "static/ICmanage/ic-form.js")], check=True)
+        item = ICSetting.objects.create(kind="rx", name="舊名稱", model_number="OLD", voltage=3.8, mode="fixed", efficiency=80)
+        url = reverse("ICmanage:ic-edit", args=["rx", item.pk])
+        page = self.client.get(url)
+        self.assertContains(page, 'name="name" value="舊名稱"')
+        self.assertContains(page, "disabled")
+        self.assertContains(page, "ICmanage/ic-form.js")
+        response = self.client.post(url, self.data(name="竄改名稱", model_number="NEW-IC", voltage="5.0",
+                                                   mode="fixed", efficiency="80", points=""))
+        self.assertEqual(response.status_code, 302)
+        item.refresh_from_db()
+        self.assertEqual((item.name, item.model_number, item.voltage), ("NEW-IC_5V", "NEW-IC", 5.0))
+        ICSetting.objects.create(kind="rx", name="TAKEN_3.8V", model_number="X", mode="fixed", efficiency=80)
+        response = self.client.post(url, self.data(model_number="taken", voltage="3.8", mode="fixed", efficiency="80", points=""))
+        self.assertIn("model_number", response.context["form"].errors)
+        item.refresh_from_db()
+        self.assertEqual(item.name, "NEW-IC_5V")
 
     def test_database_overrides_original_catalog_and_zero_fixed(self):
         item = ICSetting.objects.get(code="cps4019")
@@ -191,7 +215,7 @@ class ICManagementTests(TestCase):
             url = reverse("ICmanage:ic-edit", args=[kind, existing.pk])
             response = self.client.post(url, self.data(axis="ma", points="[[100, 80], [500, 92], [1000, 95]]"))
             self.assertEqual(response.status_code, 302)
-            item = ICSetting.objects.get(kind=kind, name="測試設定")
+            item = ICSetting.objects.get(kind=kind, name="TEST-01")
             self.assertEqual(item.axis, "ma")
             self.assertEqual(item.points[1], [500, 92])
             catalog = self.client.get(reverse("main:index")).context["curves"]
@@ -216,7 +240,7 @@ class ICManagementTests(TestCase):
 
 class ICImportTests(TestCase):
     def setUp(self):
-        self.client.force_login(get_user_model().objects.create_user(username="manager", is_staff=True))
+        self.client.force_login(manager_user("manager"))
 
     def test_import_file_selection_in_browser(self):
         run(["node", str(Path(__file__).parent / "js/ic_import.cjs")], check=True)
@@ -262,7 +286,7 @@ class ICImportTests(TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertIn("error", response.json())
         secure = Client(enforce_csrf_checks=True)
-        secure.force_login(get_user_model().objects.get(username="manager"))
+        secure.force_login(get_user_model().objects.get(username="google_manager"))
         self.assertEqual(secure.post(url, {"action": "worksheets"}).status_code, 403)
         self.client.logout()
         self.assertEqual(self.client.post(url, {"action": "worksheets"}).status_code, 302)
@@ -335,6 +359,54 @@ class ICImportTests(TestCase):
             self.assertIn("file", response.context["form"].errors)
             self.assertEqual(ICSetting.objects.filter(kind=kind, name=item.name).count(), 1)
 
+    def test_preview_then_confirm_with_fixed_names(self):
+        text = "voltage_v,current_ma,efficiency_percent\n" + "".join(
+            f"{v},{x},{e}\n" for v in (3.8, 4.2) for x, e in ((100, 80), (500, 90), (1000, 92)))
+        for kind in ("rx", "charger"):
+            url = reverse("ICmanage:ic-import", args=[kind])
+            prefix = "Rx" if kind == "rx" else "Charger"
+            self.assertContains(self.client.get(url), 'id="import-confirm"')
+            ICSetting.objects.create(kind=kind, name="OLD_4.2V", model_number="MP2733", voltage=4.2,
+                                     points=[[0, 1], [1, 2], [2, 3]])
+            before = ICSetting.objects.count()
+            response = self.client.post(url, self.payload(text, f"{prefix}_MP2733.csv", action="preview"))
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertEqual(ICSetting.objects.count(), before, "preview must not write")
+            self.assertEqual(data["model_number"], "MP2733")
+            self.assertEqual(data["detected_model_number"], "MP2733")
+            self.assertEqual([(row["key"], row["name"], row["rejected"], row["count"]) for row in data["settings"]],
+                             [("confirm_name:3.8", "MP2733_3.8V", False, 3),
+                              ("confirm_name:4.2", "MP2733_4.2V", True, 3)])
+            self.assertEqual((data["settings"][0]["x_min"], data["settings"][0]["eta_max"]), (100, 92))
+
+            # A different confirmed model re-checks duplicates against that model.
+            response = self.client.post(url, self.payload(text, f"{prefix}_MP2733.csv", action="preview",
+                                                          confirm_model="MP2733B"))
+            self.assertEqual([row["rejected"] for row in response.json()["settings"]], [False, False])
+
+            for bad, message in [({"confirm_model": " "}, "型號不可空白")]:
+                with self.subTest(kind=kind, bad=bad):
+                    response = self.client.post(url, self.payload(text, f"{prefix}_MP2733.csv",
+                                                                  **{"confirm_model": "MP2733B", **bad}))
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(message, " ".join(response.context["form"].non_field_errors()))
+                    response = self.client.post(url, self.payload(text, f"{prefix}_MP2733.csv", action="preview",
+                                                                  **{"confirm_model": "MP2733B", **bad}))
+                    self.assertEqual(response.status_code, 400)
+                    self.assertTrue(any(message in error for error in response.json()["errors"]))
+            self.assertEqual(ICSetting.objects.count(), before)
+
+            response = self.client.post(url, self.payload(text, f"{prefix}_MP2733.csv", confirm_model=" MP2733B ",
+                                                          **{"confirm_name:3.8": " MP2733B 實測 3.8V ",
+                                                             "confirm_name:4.2": "MP2733B_4.2V"}))
+            self.assertEqual(response.status_code, 302)
+            saved = ICSetting.objects.filter(kind=kind, model_number="MP2733B").order_by("voltage")
+            self.assertEqual([(item.name, item.voltage) for item in saved],
+                             [("MP2733B_3.8V", 3.8), ("MP2733B_4.2V", 4.2)],
+                             "setting names are fixed to model_voltage; submitted names are ignored")
+            self.assertIn(f"{prefix}_MP2733.csv", saved[0].source)
+
     def test_bad_uploads_never_write_and_csrf_is_required(self):
         url = reverse("ICmanage:ic-import", args=["rx"])
         header = "current_a,efficiency_percent\n"
@@ -375,7 +447,7 @@ class ICImportTests(TestCase):
         self.assertEqual(len(result["curves"][0]["points"]), 1501)
         self.assertEqual(result["axis"], "ma")
         self.assertEqual([point[0] for point in result["curves"][0]["points"]], list(range(100, 1601)))
-        self.assertIn("理論值", result["notes"])
+        self.assertNotIn("notes", result)
         for sheet_name, voltage in [("missing", 5)]:
             with self.assertRaises(ValueError):
                 read_curve(upload(), sheet_name, voltage)
@@ -384,7 +456,7 @@ class ICImportTests(TestCase):
         self.assertEqual(response.status_code, 302)
         item = ICSetting.objects.get(name="Test_3.8V")
         self.assertEqual(item.points, result["curves"][0]["points"])
-        self.assertIn("理論值", item.source)
+        self.assertNotIn("理論值", item.source)
         self.assertIn("Charger_Test", item.source)
         self.assertEqual(item.model_number, "Test")
 
@@ -416,7 +488,7 @@ class ICImportTests(TestCase):
                 item = ICSetting.objects.get(name=f"{model}_3.8V")
                 self.assertEqual(item.axis, "ma")
                 self.assertEqual(item.points, [[current, 76] for current in currents])
-                self.assertIn("線性充電簡化模型", item.source)
+                self.assertNotIn("線性充電簡化模型", item.source)
                 before = ICSetting.objects.count()
                 for voltage, sheet_voltage, message in [
                     (12, 12, "效率欄全部空白"),
@@ -486,3 +558,14 @@ class ICImportTests(TestCase):
         item.points.append([10000, 80])
         with self.assertRaises(ValidationError):
             item.full_clean()
+
+
+class ICAuditTests(TestCase):
+    def test_edit_and_delete_are_audited(self):
+        self.client.force_login(manager_user("carol"))
+        item = ICSetting.objects.create(kind="rx", name="RX-A", model_number="A1", mode="fixed", efficiency=80)
+        with self.assertLogs("qi.audit", "INFO") as logs:
+            self.client.post(reverse("ICmanage:ic-delete", args=["rx", item.pk]))
+        self.assertFalse(ICSetting.objects.filter(pk=item.pk).exists())
+        self.assertIn(f"IC 設定刪除：RX-A（id={item.pk}，型號 A1", "\n".join(logs.output))
+        self.assertIn("carol", "\n".join(logs.output))

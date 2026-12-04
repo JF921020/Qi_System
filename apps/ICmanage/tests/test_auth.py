@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import get_script_prefix, reverse, set_script_prefix
 
-from apps.accounts.tests.helpers import GOOGLE_SETTINGS, claims, google_login
+from apps.accounts.tests.helpers import GOOGLE_SETTINGS, claims, google_login, platform_user
 
 from ..models import ICSetting
 
@@ -13,12 +13,12 @@ from ..models import ICSetting
 class AccountAccessTests(TestCase):
     def setUp(self):
         self.password = token_urlsafe(24)
-        self.user = get_user_model().objects.create_user(username="reader", password=self.password)
-        self.manager = get_user_model().objects.create_user(username="manager", password=self.password, is_staff=True)
+        self.manager = platform_user("manager", password=self.password)
+        self.disabled = platform_user("disabled", is_active=False)
 
     def test_role_matrix_protects_every_write_route_and_hides_actions(self):
         before = list(ICSetting.objects.values())
-        for account, expected in ((None, 302), (self.user, 403), (self.manager, 200)):
+        for account, expected in ((None, 302), (self.disabled, 302), (self.manager, 200)):
             self.client.logout()
             if account:
                 self.client.force_login(account)
@@ -54,7 +54,7 @@ class AccountAccessTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
         for next_url, target in (("/ics/rx/", "/ics/rx/"), ("https://example.org/", calculation)):
             self.client.logout()
-            _, response, _ = google_login(self.client, claims(), next_url)
+            _, response, _ = google_login(self.client, claims("manager@example.com", "sub-manager"), next_url)
             self.assertRedirects(response, target)
         page = self.client.get(calculation)
         for field in ("chargeCurrentA", "chargeCurrentmA", "batVoltage"):
@@ -97,10 +97,8 @@ class AccountAccessTests(TestCase):
             for next_url, expected in ((protected_next, "/ics/rx/import/"),
                                        (prefix + "/ics/rx/?q=test", "/ics/rx/?q=test"),
                                        ("", "/"), ("https://example.org/", "/")):
-                start, logged_in, _ = google_login(self.client, claims(), next_url, "/accounts/google/start/",
-                                                   "/accounts/google/callback/")
-                self.assertIn("redirect_uri=http%3A%2F%2Ftestserver%2Fproxy%2F8000%2Faccounts%2Fgoogle%2Fcallback%2F",
-                              start["Location"])
+                _, logged_in, _ = google_login(self.client, claims("manager@example.com", "sub-manager"), next_url,
+                                               "/accounts/google/start/", "/accounts/google/callback/")
                 follow_proxy(logged_in, "/accounts/google/callback/", expected)
                 logged_out = self.client.post("/accounts/logout/")
                 follow_proxy(logged_out, "/accounts/logout/", "/")

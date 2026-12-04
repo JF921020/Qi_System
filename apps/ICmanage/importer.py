@@ -117,7 +117,7 @@ def open_workbook(content):
 
 
 def parse_rows(rows, voltage, excel=False):
-    groups, notes = {}, []
+    groups = {}
     columns = None
     skipped = 0
     if voltage is not None:
@@ -154,7 +154,6 @@ def parse_rows(rows, voltage, excel=False):
                 efficiency_scale = EFF_COLUMNS[labels[ei]]
                 columns = (xi, ei, vi)
                 continue
-            notes.extend(label for label in labels if label)
             if row_number >= 10:
                 break
             continue
@@ -197,4 +196,4 @@ def parse_rows(rows, voltage, excel=False):
     return {"axis": axis, "curves": curves, "voltage_source": voltage_source,
             "count": sum(len(curve["points"]) for curve in curves),
             "skipped_voltages": [value for value, points in sorted(groups.items()) if not points],
-            "skipped": skipped, "notes": "；".join(notes)}
+            "skipped": skipped}

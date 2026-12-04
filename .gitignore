@@ -19,6 +19,7 @@ ENV/
 # Django
 
 *.log
+logs/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
@@ -34,6 +35,7 @@ media/
 .env
 .env.*
 !.env.example
+!.env.docker.example
 
 # =========================
 
@@ -142,3 +144,5 @@ _to_delete/
 backup/
 .qi-tasks-preview.py
 *.png
+# setup-test-env.ps1 匯出的自簽公開憑證
+deploy/windows/certs/

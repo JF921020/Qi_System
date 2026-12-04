@@ -1,0 +1,108 @@
+{
+  "schema_version": "coil-unified-v1",
+  "models": {
+    "ACP925": {
+      "active_model_id": "acp925-synthetic-delta-lqk-v1",
+      "kind": "embedded_acp925",
+      "binding": null
+    },
+    "ACP212": {
+      "active_model_id": "acp212-synthetic-delta-v1-489b48c28838",
+      "kind": "independent_delta",
+      "binding": {
+        "path": "model_store/ACP212/489b48c28838",
+        "files": {
+          "model.json": "d47d0b08af38078e648736de03319cac45e95c87b6c02ac1b415a6a1932c4678",
+          "metadata.json": "2ef12234489a673283b9582029fb69e7a48b93534c6a20d13d95c9546a1282c6",
+          "profile.json": "c5f179d9fde3cfcaf5fb2710d7708597845c4a374387bb6beafbacc7fd2664a8",
+          "metrics.json": "07fbcec1841832ecf6d4d7636aa5faa672f3771b1c65dc35cf125ab95d738edc",
+          "prediction_input.example.json": "8535cdefadd2d11d2fa6e45394cd64a61d004fe461a2bc74de2c24db643fa165"
+        }
+      }
+    },
+    "ACP569": {
+      "active_model_id": "acp569-synthetic-delta-v1-57eb594750e5",
+      "kind": "independent_delta",
+      "binding": {
+        "path": "model_store/ACP569/57eb594750e5",
+        "files": {
+          "model.json": "1b1041437810a6d5ad570fece93971d25c5a38e055ec5f7aa7719ba9f8c02b03",
+          "metadata.json": "2d6b8570fe1565f0f7bb936c327798be4549b25477d01b57941ee1b6a398f6ba",
+          "profile.json": "4dc79d428469fa7dea66365c881696788782cc5456b63b73ce0c7497579eabe6",
+          "metrics.json": "ba8912c109e30638172ec5fe342a51f1a9608f2feec547ac1b3d8b2e2cc21086",
+          "prediction_input.example.json": "0409189b1fe3143e0aadf418234bda1a8e55a37d2e5efb31b8f5cfb4a3f3f0f1"
+        }
+      }
+    },
+    "ACP367": {
+      "active_model_id": "acp367-synthetic-delta-v1-d4376fc5653c",
+      "kind": "independent_delta",
+      "binding": {
+        "path": "model_store/ACP367/d4376fc5653c",
+        "files": {
+          "model.json": "6d2e71c8d28abac9289c41e2f48c71407e930792a32df3382150c1040caf4adb",
+          "metadata.json": "f077e1655ff37ae7ff2eea5b0f703ca0263f3899eb01b1705c444c349fd2731d",
+          "profile.json": "38bd574378c510f065d5dfbf233e778f7830f4d7fad7b6496b4ce11cc40a747a",
+          "metrics.json": "ab81ce535bf3c76e657ce0d17fb2a2ee6e4ae4b094c8f4a13cba3c4cf5154fee",
+          "prediction_input.example.json": "8c1a91747d3ce06a307f748389689fd3f62a4a392c2f88cbc34d73d248ab3c66"
+        }
+      }
+    },
+    "BCP008": {
+      "active_model_id": "bcp008-synthetic-delta-v1-33ab6a80f48f",
+      "kind": "independent_delta",
+      "binding": {
+        "path": "model_store/BCP008/33ab6a80f48f",
+        "files": {
+          "model.json": "438351c6465dfb1c6bc9dd6d9a6b6db45a4b3e5a8a978abe405e394f66f3fab3",
+          "metadata.json": "46a828739db5c9cd75c99a2892b72db094ee19861eff2f54d105ba0411ce22a5",
+          "profile.json": "20b1b4abc5e0cac56f46c85435d454db8465e249c6e1e6c7d72b973a9cec125b",
+          "metrics.json": "58472cd582beb5c5abdec672c50b1bc847f64def3df3201657e71f841d39db3e",
+          "prediction_input.example.json": "258160e9c4ca341879a9a605749e16ea0c83b85b76c7830847b6aa3d1757f9e8"
+        }
+      }
+    },
+    "BCP003": {
+      "active_model_id": "bcp003-synthetic-delta-v1-324112fcdec4",
+      "kind": "independent_delta",
+      "binding": {
+        "path": "model_store/BCP003/324112fcdec4",
+        "files": {
+          "model.json": "b03ee017a5d9b2cb48c9abeae8e501c622bf520c5c8b777180a32c672fff0732",
+          "metadata.json": "741fc6d0c487a2c103e0e4c0f57be2061e3010f1ccb7e1af3c3e533087a96462",
+          "profile.json": "63562a92a2f4d577aaca8d10f7e592e65a444361ea574e8c24b4955368a908c9",
+          "metrics.json": "624521a1206ac9c9147497626139344e919937a7e21601afce5f7d2cd052d4f3",
+          "prediction_input.example.json": "5332f897724c656cf95b2b20b132de00d9d4987a97d33f3ce2306ba364f2db82"
+        }
+      }
+    },
+    "BHC2504": {
+      "active_model_id": "bhc2504-synthetic-delta-v1-94d183fd39a8",
+      "kind": "independent_delta",
+      "binding": {
+        "path": "model_store/BHC2504/94d183fd39a8",
+        "files": {
+          "model.json": "8d0c560f4130a1bc8f73a598f681cec5a05aefa19d6311e656c45520fcdac2fc",
+          "metadata.json": "9e6434147e452f27c8008b7b6784f3c40617e78c7060079e447b60b79e0b3a21",
+          "profile.json": "733abc0d62f256186f4a0fe7f10bd8f1c150287dd07f62887cada26f81cea9c3",
+          "metrics.json": "4df7a43a0649f3a11ee839d815cfa0654d83c1e745b6fd94783c2b4bffe8c5a2",
+          "prediction_input.example.json": "f584aee843f7cadbe272f751ee2c2a2b169cb26bb2eb92c1523d165983599b24"
+        }
+      }
+    },
+    "BHC2505": {
+      "active_model_id": "bhc2505-synthetic-delta-v1-ab21f1dc032f",
+      "kind": "independent_delta",
+      "binding": {
+        "path": "model_store/BHC2505/ab21f1dc032f",
+        "files": {
+          "model.json": "2c4809ab4de5a850476abea51c99e6f284b9635c94f3e6ea55a4a647fffec0c8",
+          "metadata.json": "1a2441df91b053bfe88515bbd9111c6687b635879f9e1205cf6973094c241ffc",
+          "profile.json": "c3a2fec83b0e6d50f516886dcdf1f76752dc2d05664822ece0c83c9624e6b626",
+          "metrics.json": "ef0667593e8f543b13bb592f3cfce36d0e5bcff9243d60f2a8a4592b4875257a",
+          "prediction_input.example.json": "a0abac501115533d1b28e47c369562542f7d516c83f59e87487ec1ef4453ca15"
+        }
+      }
+    }
+  }
+}

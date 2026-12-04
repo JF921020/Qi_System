@@ -1,0 +1,24 @@
+{
+  "coil_model": "BCP003",
+  "features": {
+    "coilX": 45.0,
+    "coilY": 30.0,
+    "wireD": 0.3,
+    "strands": 2.0,
+    "turns": 11.0,
+    "coilT": 0.6,
+    "shieldT": 0.35,
+    "gapInput": 1.45,
+    "rxL": 8.296854840649289,
+    "rxACR": 184.72108170823128,
+    "Qrx": 28.221292311892338,
+    "k_used": 0.75,
+    "QTx": 21.35,
+    "freq": 100.0,
+    "coil_area": 1350.0,
+    "aspect_ratio": 1.5,
+    "LQK_sim": 338.92008235813205,
+    "rxR": 140.0,
+    "acr_dcr_ratio": 1.3194362979159378
+  }
+}

@@ -19,14 +19,13 @@
     <div class="nav-brand">⚡ Qi無線充電預測工具_TWS (相容定位功能)</div>
     <ul class="nav-menu">
         <li id="tab-calc" class="nav-item tab-btn active" onclick="switchDisplayTab('calc')">⚡ 效能計算</li>
-        <li id="tab-layout" class="nav-item tab-btn" onclick="switchDisplayTab('layout')">📐 空間架構</li>
-        <li id="tab-qi2" class="nav-item tab-btn" onclick="switchDisplayTab('qi2')">🧲 相容Qi 2定位</li>
+        <li id="tab-layout" class="nav-item tab-btn" style="display:none" onclick="switchDisplayTab('layout')">📐 空間架構</li>
+        <li id="tab-qi2" class="nav-item tab-btn" style="display:none" onclick="switchDisplayTab('qi2')">🧲 相容Qi 2定位</li>
         <li id="tab-history" class="nav-item tab-btn" onclick="switchDisplayTab('history')">💾 歷史數據</li>
-        <li id="tab-advisor" class="nav-item tab-btn" onclick="switchDisplayTab('advisor')">🧠 智慧反推</li>
+        <li id="tab-advisor" class="nav-item tab-btn" style="display:none" onclick="switchDisplayTab('advisor')">🧠 智慧反推</li>
     </ul>
     <div class="nav-footer">
         <button type="button" class="btn-calc" onclick="triggerCalc()">▶ 立即計算</button>
-        {% if history_form %}<button type="button" id="histRecordBtn" class="btn-calc btn-record" onclick="openHistoryRecord()">💾 紀錄到歷史數據</button>{% endif %}
         <p id="calcStatus" role="status" aria-live="polite" style="padding:0 12px;color:#cbd5e1;font-size:12px;"></p>
     </div>
     <div class="nav-spacer"></div>
@@ -49,15 +48,18 @@
             <span class="eff-banner-hint">點擊展開各階效率明細</span>
         </div>
         <div id="effBannerExpanded" class="eff-top-banner" onclick="toggleEffBanner()">
-            <div class="eff-grid-cell"><div id="sysBadgeLarge" class="eff-box eff-box-clickable" title="點擊查看效能損耗明細" style="background:#1e293b;">--%</div><div class="eff-label">系統總效率</div></div>
+            <div class="eff-grid-cell"><div id="sysBadgeLarge" class="eff-box" style="background:#1e293b;">--%</div><div class="eff-label">系統總效率</div></div>
             <div class="eff-op" style="left:306px;">🟰</div>
             <div class="eff-grid-cell"><div id="rxIcBadgeLarge" class="eff-box" style="background:var(--ic-purple);">85%</div><div class="eff-label">Rx IC 效率</div></div>
             <div class="eff-op" style="left:618px;">✖</div>
             <div class="eff-grid-cell"><div id="chargerIcBadgeLarge" class="eff-box" style="background:var(--ic-teal);">92%</div><div class="eff-label">Charger IC 效率</div></div>
             <div class="eff-op" style="left:930px;">✖</div>
-            <div class="eff-grid-cell"><div id="effBadgeLarge" class="eff-box" style="background:var(--eff-orange);">--%</div><div class="eff-label">線圈效率 (Coil)</div></div>
+            <div class="eff-grid-cell"><div id="effBadgeLarge" class="eff-box" style="background:var(--eff-orange);" data-model-url="{% url 'prediction:coil-efficiency' %}">--%</div><div class="eff-label">線圈效率 (Coil)</div></div>
         </div>
     </div>
+
+    <!-- 紀錄到歷史數據：置於效率橫幅與參數欄之間，置中（僅管理者） -->
+    {% if history_form %}<div class="hist-record-row"><button type="button" id="histRecordBtn" class="btn-calc btn-record" onclick="openHistoryRecord()">💾 紀錄到歷史數據</button></div>{% endif %}
 
     <div id="effUpdateStatus" role="status" aria-live="polite" style="min-height:18px;padding:0 16px;color:#64748b;font-size:12px;"></div>
     <div class="main-content-split">
@@ -180,6 +182,7 @@
 <script src="{% static 'main/qi-tool-core.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-layout.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-calculation.js' %}?v={{ script_version }}"></script>
+<script src="{% static 'main/qi-tool-coil-model.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-events.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-history-data.js' %}?v={{ script_version }}"></script>
 <script src="{% static 'main/qi-tool-history.js' %}?v={{ script_version }}"></script>

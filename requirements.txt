@@ -1,9 +1,15 @@
 Django>=5.2,<6.2
-mssql-django>=2.0,<3
+# MariaDB（DB_ENGINE=mysql，預設）；Windows 有預編譯 wheel，Linux 需先裝 libmariadb-dev、pkg-config、gcc
+mysqlclient>=2.2,<3
 python-dotenv>=1.0,<2
 waitress>=3.0.2,<4
 whitenoise>=6.6,<7
 openpyxl>=3.1.5,<4
 google-auth>=2.30,<3
 requests>=2.32,<3
-pillow>=11,<13
+pillow>=13.0.0,<14
+# 線圈效率模型（apps/prediction/model_package）指定版本
+numpy==2.3.5
+xgboost==3.4.1
+# xgboost.XGBRegressor（模型腳本載入權重用）需要 scikit-learn，缺少時線圈效率會顯示「—」
+scikit-learn>=1.5,<2

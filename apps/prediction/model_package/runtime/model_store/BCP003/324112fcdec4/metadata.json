@@ -1,0 +1,108 @@
+{
+  "coil_model": "BCP003",
+  "version": "synthetic-delta-v1",
+  "features": [
+    "coilX",
+    "coilY",
+    "wireD",
+    "strands",
+    "turns",
+    "coilT",
+    "shieldT",
+    "gapInput",
+    "rxL",
+    "rxACR",
+    "Qrx",
+    "k_used",
+    "QTx",
+    "freq",
+    "coil_area",
+    "aspect_ratio",
+    "LQK_sim",
+    "rxR",
+    "acr_dcr_ratio"
+  ],
+  "offset": -0.22891674179762944,
+  "profile_sha256": "63562a92a2f4d577aaca8d10f7e592e65a444361ea574e8c24b4955368a908c9",
+  "data_sha256": "89934ef76f9a5729abac5f1324870cee6fbc5b9f724bf6127efce8bc1a8acc28",
+  "model_sha256": "b03ee017a5d9b2cb48c9abeae8e501c622bf520c5c8b777180a32c672fff0732",
+  "limits": {
+    "coilX": [
+      45.0,
+      45.0
+    ],
+    "coilY": [
+      30.0,
+      30.0
+    ],
+    "wireD": [
+      0.3,
+      0.3
+    ],
+    "strands": [
+      2.0,
+      2.0
+    ],
+    "turns": [
+      11.0,
+      11.0
+    ],
+    "coilT": [
+      0.6,
+      0.6
+    ],
+    "shieldT": [
+      0.35,
+      0.35
+    ],
+    "gapInput": [
+      1.45,
+      1.45
+    ],
+    "rxL": [
+      8.218447440643338,
+      8.380227253291476
+    ],
+    "rxACR": [
+      181.30456112984234,
+      188.41395107389752
+    ],
+    "Qrx": [
+      27.46139184900565,
+      29.02730931593938
+    ],
+    "k_used": [
+      0.75,
+      0.75
+    ],
+    "QTx": [
+      21.35,
+      21.35
+    ],
+    "freq": [
+      100.0,
+      100.0
+    ],
+    "coil_area": [
+      1350.0,
+      1350.0
+    ],
+    "aspect_ratio": [
+      1.5,
+      1.5
+    ],
+    "LQK_sim": [
+      329.7941527366522,
+      348.5998428161095
+    ],
+    "rxR": [
+      140.0,
+      140.0
+    ],
+    "acr_dcr_ratio": [
+      1.295032579498874,
+      1.345813936242125
+    ]
+  },
+  "data_kind": "synthetic_not_measured"
+}

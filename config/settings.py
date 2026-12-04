@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
@@ -20,11 +21,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() in ("true", "1", "yes")
+def env_bool(name, default=False):
+    value = os.getenv(name, "").strip().lower()
+    return value in ("true", "1", "yes", "on") if value else default
+
+
+# Production by default; local development sets DJANGO_DEBUG=true in .env.
+DEBUG = env_bool("DJANGO_DEBUG")
 if not SECRET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY is required when DEBUG is false.")
-    SECRET_KEY = "django-insecure-local-development-only"
+    # Development only: a fresh key per start, so sessions reset when the server restarts.
+    SECRET_KEY = get_random_secret_key()
 
 ALLOWED_HOSTS = [host.strip() for host in os.getenv(
     "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]"
@@ -32,6 +40,32 @@ ALLOWED_HOSTS = [host.strip() for host in os.getenv(
 
 # External mount path when a reverse proxy strips the prefix before forwarding.
 FORCE_SCRIPT_NAME = os.getenv("FORCE_SCRIPT_NAME") or None
+
+# Site served over HTTPS (IIS terminates TLS, Waitress runs with --url-scheme=https).
+DJANGO_HTTPS = env_bool("DJANGO_HTTPS")
+SESSION_COOKIE_SECURE = DJANGO_HTTPS
+CSRF_COOKIE_SECURE = DJANGO_HTTPS
+SECURE_SSL_REDIRECT = DJANGO_HTTPS and env_bool("DJANGO_SSL_REDIRECT", True)
+try:
+    SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_HSTS_SECONDS") or 3600) if DJANGO_HTTPS else 0
+except ValueError:
+    raise ImproperlyConfigured("DJANGO_HSTS_SECONDS must be an integer.") from None
+if SECURE_HSTS_SECONDS < 0:
+    raise ImproperlyConfigured("DJANGO_HSTS_SECONDS must not be negative.")
+
+# Sign-ins end when the browser closes and after DJANGO_SESSION_HOURS (default 8, one working day).
+try:
+    SESSION_COOKIE_AGE = int(float(os.getenv("DJANGO_SESSION_HOURS") or 8) * 3600)
+except ValueError:
+    raise ImproperlyConfigured("DJANGO_SESSION_HOURS must be a number.") from None
+if SESSION_COOKIE_AGE <= 0:
+    raise ImproperlyConfigured("DJANGO_SESSION_HOURS must be positive.")
+SESSION_EXPIRE_AT_BROWSER_CLOSE = env_bool("DJANGO_SESSION_EXPIRE_AT_BROWSER_CLOSE", True)
+
+
+# Whole site behind Google sign-in (curves, history records and coil files included).
+# Off by default: the site is meant for the intranet; turn it on when it is reachable from outside.
+REQUIRE_LOGIN = env_bool("DJANGO_REQUIRE_LOGIN")
 
 
 # Application definition
@@ -47,6 +81,7 @@ INSTALLED_APPS = [
     "apps.main.apps.MainConfig",
     "apps.ICmanage.apps.ICManageConfig",
     "apps.history.apps.HistoryConfig",
+    "apps.prediction.apps.PredictionConfig",
 ]
 
 MIDDLEWARE = [
@@ -57,6 +92,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    *(["django.contrib.auth.middleware.LoginRequiredMiddleware"] if REQUIRE_LOGIN else []),
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -73,6 +109,8 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "config.context_processors.asset_version",
+                "apps.accounts.permissions.context",
             ],
         },
     },
@@ -91,35 +129,44 @@ def env_list(name):
     return [item.strip().lower() for item in os.getenv(name, "").split(",") if item.strip()]
 
 
-# Google sign-in replaces password login; see docs/google-login.md.
-GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
-GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
+# Google sign-in is the only sign-in. Any verified Google account (limited by GOOGLE_ALLOWED_DOMAINS when set)
+# becomes a platform user who can use every feature.
+GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
 # Leave blank to derive it from the request; set it when a proxy changes host or scheme.
-GOOGLE_OAUTH_REDIRECT_URI = os.getenv("GOOGLE_OAUTH_REDIRECT_URI", "")
+GOOGLE_OAUTH_REDIRECT_URI = os.getenv("GOOGLE_OAUTH_REDIRECT_URI", "").strip()
 GOOGLE_ALLOWED_DOMAINS = env_list("GOOGLE_ALLOWED_DOMAINS")  # blank = any verified Google account
-GOOGLE_DEFAULT_ROLE = os.getenv("GOOGLE_DEFAULT_ROLE", "admin")
-if GOOGLE_DEFAULT_ROLE not in ("admin", "viewer"):
-    raise ImproperlyConfigured("GOOGLE_DEFAULT_ROLE must be admin or viewer.")
-PLATFORM_SUPERUSER_EMAILS = env_list("PLATFORM_SUPERUSER_EMAILS")
 
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+# MariaDB (DB_ENGINE=mysql, the default). DB_ENGINE=mssql is still accepted but needs mssql-django installed.
+DB_ENGINE = os.getenv("DB_ENGINE", "mysql").strip().lower() or "mysql"
 DATABASES = {
-    'default': {
-        'ENGINE': 'mssql',
-        'NAME': os.getenv('DB_NAME'),
-        'USER': os.getenv('DB_USER'),
-        'PASSWORD': os.getenv('DB_PASSWORD'),
-        'HOST': os.getenv('DB_HOST'),
-        'PORT': os.getenv('DB_PORT'),
-        'OPTIONS': {
-            'driver': 'ODBC Driver 18 for SQL Server',
-            'extra_params': 'trustServerCertificate=yes;',  # 繞過剛才提到的憑證加密問題
-        },
+    "default": {
+        "NAME": os.getenv("DB_NAME"),
+        "USER": os.getenv("DB_USER"),
+        "PASSWORD": os.getenv("DB_PASSWORD"),
+        "HOST": os.getenv("DB_HOST"),
+        "PORT": os.getenv("DB_PORT"),
     }
 }
+if DB_ENGINE == "mssql":
+    # ODBC Driver 18 encrypts by default; trust a self-signed certificate only when told to.
+    encrypt = env_bool("DB_ENCRYPT", True)
+    trust = env_bool("DB_TRUST_SERVER_CERTIFICATE")
+    mssql_options = {
+        "driver": os.getenv("DB_ODBC_DRIVER") or "ODBC Driver 18 for SQL Server",
+        "extra_params": f"Encrypt={'yes' if encrypt else 'no'};TrustServerCertificate={'yes' if trust else 'no'}",
+    }
+    if os.getenv("DB_PYTHON_DRIVER"):
+        mssql_options["python_driver"] = os.getenv("DB_PYTHON_DRIVER").strip()
+    DATABASES["default"].update(ENGINE="mssql", OPTIONS=mssql_options)
+elif DB_ENGINE == "mysql":
+    DATABASES["default"].update(ENGINE="django.db.backends.mysql", OPTIONS={"charset": "utf8mb4"})
+else:
+    raise ImproperlyConfigured("DB_ENGINE must be mysql or mssql.")
 
 # Accounts sign in only through Google and have unusable passwords, so no password validators.
 
@@ -139,13 +186,35 @@ USE_TZ = True
 
 STATIC_URL = f"{(FORCE_SCRIPT_NAME or '').rstrip('/')}/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# WhiteNoise sends Access-Control-Allow-Origin: * by default; the site never serves its assets cross-origin.
+WHITENOISE_ALLOW_ALL_ORIGINS = False
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
+if DEBUG:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        },
+    }
+
+
+# Audit log: IC import / edit / delete (who, when, which record).
+# Written to DJANGO_AUDIT_LOG_FILE (default logs/audit.log beside manage.py), rotated at 5 MB, 10 files kept.
+AUDIT_LOG_FILE = Path(os.getenv("DJANGO_AUDIT_LOG_FILE") or BASE_DIR / "logs" / "audit.log")
+AUDIT_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"audit": {"format": "%(asctime)s %(levelname)s %(message)s"}},
+    "handlers": {
+        "audit_file": {
+            "class": "logging.handlers.RotatingFileHandler", "filename": str(AUDIT_LOG_FILE),
+            "maxBytes": 5 * 1024 * 1024, "backupCount": 10, "encoding": "utf-8", "delay": True,
+            "formatter": "audit",
+        },
     },
+    "loggers": {"qi.audit": {"handlers": ["audit_file"], "level": "INFO", "propagate": False}},
 }

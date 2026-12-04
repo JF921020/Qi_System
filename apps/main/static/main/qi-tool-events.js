@@ -5,14 +5,6 @@ function syncChargingPower() {
     if (powerInput) powerInput.value = state.sysPower;
 }
 
-function syncIcVoltage(select) {
-    const match = select.selectedOptions?.[0]?.dataset.icName?.match(/_(5|12)V$/i);
-    if (!match) return;
-    state.batVoltage = Number(match[1]);
-    syncChargingPower();
-    syncUIInputs();
-}
-
 function resetCurrentForSelectedICs() {
     let limits;
     try { limits = currentLimits(state); } catch { return; }
@@ -22,6 +14,27 @@ function resetCurrentForSelectedICs() {
         syncChargingPower();
         syncUIInputs();
     }
+}
+
+// 充電電流（容量 × C-rate）超出所選 IC 曲線的共同範圍時，夾回範圍邊界並同步 C-rate、電流欄位與充電功率。
+// 回傳修正後的電流 (A)；不需修正或無法修正時回傳 null。
+function clampCurrentToICLimits() {
+    const {min, max} = currentLimits(state);
+    const current = state.batCapacity * state.batMaxC / 1000;
+    if (min > max || !Number.isFinite(current) || state.batCapacity <= 0) return null;
+    const limited = Math.max(min, Math.min(max, current));
+    if (limited === current) return null;
+    state.batMaxC = limited * 1000 / state.batCapacity;
+    setValue('chargeCurrentA', limited);
+    setValue('chargeCurrentmA', limited * 1000);
+    setValue('batMaxC', state.batMaxC);
+    syncChargingPower();
+    return limited;
+}
+
+function showCurrentClampHint(limited) {
+    const hint = document.getElementById('chargeCurrentLimits');
+    if (hint) hint.textContent += ` 已將超限電流修正為 ${limited} A。`;
 }
 
 function rememberICSelection(id) {
@@ -40,7 +53,6 @@ function initEventListeners() {
         state[id] = select.value;
         rememberICSelection(id);
         document.getElementById(field + 'Eff').disabled = state[field + 'Select'] !== 'custom';
-        syncIcVoltage(document.getElementById(field + 'Select'));
     });
     resetCurrentForSelectedICs();
     const numInputs = ['batCapacity', 'batVoltage', 'batMaxC', 'sysPower', 'coilX', 'coilY', 'coilT', 'ncT', 'rxL', 'rxR', 'kVal', 'rxCoilDist', 'magCount', 'magW', 'magT', 'chargeCurrentmA', 'chargeCurrentA', 'targetChargeTimeHr', 'rxIcEff', 'chargerIcEff'];
@@ -85,19 +97,10 @@ function initEventListeners() {
     ['chargeCurrentA', 'chargeCurrentmA', 'batCapacity', 'batMaxC'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('change', () => {
-            const {min, max} = currentLimits(state);
-            const current = state.batCapacity * state.batMaxC / 1000;
-            if (min > max || !Number.isFinite(current) || state.batCapacity <= 0) return;
-            const limited = Math.max(min, Math.min(max, current));
-            if (limited === current) return;
-            state.batMaxC = limited * 1000 / state.batCapacity;
-            setValue('chargeCurrentA', limited);
-            setValue('chargeCurrentmA', limited * 1000);
-            setValue('batMaxC', state.batMaxC);
-            syncChargingPower();
+            const limited = clampCurrentToICLimits();
+            if (limited === null) return;
             triggerCalc();
-            const hint = document.getElementById('chargeCurrentLimits');
-            if (hint) hint.textContent += ` 已將超限電流修正為 ${limited} A。`;
+            showCurrentClampHint(limited);
         });
     });
 
@@ -108,7 +111,6 @@ function initEventListeners() {
         if(el) el.addEventListener('change', e => {
             state[id] = ['magCoating', 'magGrade', 'susT'].includes(id) ? Number(e.target.value) : e.target.value;
             if (id === 'rxIcSelect' || id === 'chargerIcSelect') {
-                syncIcVoltage(el);
                 rememberICSelection(id);
                 document.getElementById(id.replace('Select', 'Eff')).disabled = e.target.value !== 'custom';
                 resetCurrentForSelectedICs();
@@ -134,6 +136,11 @@ function initEventListeners() {
                 else if(v === 'standard') { state.batCapacity = 400; state.batVoltage = 3.70; state.batMaxC = 1.0; state.sysPower = 2.5; }
                 else if(v === 'smartbox') { state.batCapacity = 750; state.batVoltage = 3.85; state.batMaxC = 1.5; state.sysPower = 5.0; }
                 syncUIInputs();
+                // 公版電流超出所選 IC 允許範圍時，自動夾回範圍內（同手動輸入電流的規則）
+                const limited = clampCurrentToICLimits();
+                triggerCalc();
+                if (limited !== null) showCurrentClampHint(limited);
+                return;
             }
             triggerCalc();
         });
@@ -147,12 +154,8 @@ function initEventListeners() {
         triggerCalc();
     });
 
-    const sysBadgeLarge = document.getElementById('sysBadgeLarge');
-    if(sysBadgeLarge) sysBadgeLarge.addEventListener('click', e => {
-        e.stopPropagation();
-        switchDisplayTab('advisor');
-        switchAdvisorTab('diag');
-    });
+    // 點「系統總效率」開啟智慧反推「目前診斷」的功能暫時隱藏；恢復時重新加回 sysBadgeLarge 的 click 監聽
+    // （e.stopPropagation(); switchDisplayTab('advisor'); switchAdvisorTab('diag');）並還原 index.html 的 eff-box-clickable 與 title。
 
     const coilLightboxOverlay = document.getElementById('coilLightboxOverlay');
     if(coilLightboxOverlay) coilLightboxOverlay.addEventListener('click', e => {

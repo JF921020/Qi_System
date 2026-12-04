@@ -1,0 +1,20 @@
+{
+  "request_id": "example-BCP003",
+  "coil_model": "BCP003",
+  "inputs": {
+    "rxACR": 184.72108170823128,
+    "gapInput": 1.45,
+    "turns": 11.0,
+    "coilT": 0.6,
+    "coilX": 45.0,
+    "freq": 100.0,
+    "rxL": 8.296854840649289,
+    "coilY": 30.0,
+    "k_used": 0.75,
+    "rxR": 140.0,
+    "wireD": 0.3,
+    "QTx": 21.35,
+    "shieldT": 0.35,
+    "strands": 2.0
+  }
+}

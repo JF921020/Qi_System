@@ -1,17 +1,15 @@
 from pathlib import Path
 from subprocess import run
 
-from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.accounts.tests.helpers import platform_user
+
 
 class AccountMenuTests(TestCase):
-    def test_role_links_on_both_pages(self):
-        accounts = [None,
-                    get_user_model().objects.create_user(username="reader"),
-                    get_user_model().objects.create_user(username="manager", is_staff=True),
-                    get_user_model().objects.create_user(username="admin", is_staff=True, is_superuser=True)]
+    def test_links_on_both_pages(self):
+        accounts = [None, platform_user("alice")]
         for user in accounts:
             self.client.logout()
             if user:
@@ -34,15 +32,15 @@ class AccountMenuTests(TestCase):
             self.assertContains(home, reverse("ICmanage:ic-list", args=["rx"]))
             self.assertContains(home, reverse("ICmanage:ic-list", args=["charger"]))
             settings = self.client.get(reverse("main:account-settings"))
-            if user and user.is_superuser:
-                self.assertContains(settings, reverse("admin:accounts_platformuser_changelist"))
-            else:
-                self.assertNotContains(settings, reverse("admin:accounts_platformuser_changelist"))
+            self.assertNotContains(settings, "最高管理員")
+            self.assertNotContains(settings, "AD 帳號")
             if user:
                 self.assertContains(settings, f'action="{reverse("logout")}"')
                 self.assertContains(settings, 'name="csrfmiddlewaretoken"')
+                self.assertContains(settings, "可使用所有平台功能")
+                self.assertContains(settings, "Google")
             else:
-                self.assertContains(settings, "使用 Google 登入")
+                self.assertContains(settings, "目前尚未登入")
                 self.assertNotContains(settings, "登出")
 
     def test_keyboard_and_outside_click(self):

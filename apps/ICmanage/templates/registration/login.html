@@ -4,7 +4,7 @@
 {% block content %}
 <div class="editor">
     <h1>登入</h1>
-    <p>一般使用不需帳號或登入，即可調整電流與電壓並即時查看效能計算。以 Google 帳號登入後即建立平台帳號，可匯入、編輯及刪除 Rx IC／Charger IC 效率資料。</p>
+    <p>一般使用不需帳號或登入，即可調整電流與電壓並即時查看效能計算。以 Google 帳號登入後即建立平台帳號，可使用所有功能：匯入、編輯及刪除 Rx IC／Charger IC 效率資料，以及管理歷史數據。</p>
     {% if error %}<p class="errorlist" role="alert">{{ error }}</p>{% endif %}
     {% if configured %}
     <p><a class="button" href="{% url 'accounts:google-start' %}{% if next %}?next={{ next|urlencode }}{% endif %}">使用 Google 帳號登入</a></p>

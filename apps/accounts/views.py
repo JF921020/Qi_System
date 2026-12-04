@@ -1,9 +1,10 @@
 import hmac
-from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.decorators import login_not_required
+from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render, resolve_url
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -16,8 +17,9 @@ FLOW_KEY = "google_oauth_flow"
 
 
 def safe_next(request, url):
-    if url and url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()},
-                                               require_https=request.is_secure()):
+    # Only site paths ("/ics/rx/"); a bare word such as "foo" or a foreign URL goes to the home page.
+    if url and url.startswith("/") and url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()},
+                                                                    require_https=request.is_secure()):
         return url
     return resolve_url(settings.LOGIN_REDIRECT_URL)
 
@@ -32,16 +34,14 @@ def login_page(request, error=None, status=200):
     }, status=status)
 
 
+@login_not_required
 @require_GET
 def login_view(request):
+    """The only sign-in: Google."""
     return login_page(request)
 
 
-@require_GET
-def admin_login_redirect(request):
-    return redirect(f"{reverse('login')}?{urlencode({'next': request.GET.get('next', reverse('admin:index'))})}")
-
-
+@login_not_required
 @require_GET
 def google_start(request):
     if not google.is_configured():
@@ -51,6 +51,7 @@ def google_start(request):
     return redirect(google.authorization_url(flow, callback_uri(request)))
 
 
+@login_not_required
 @require_GET
 def google_callback(request):
     flow = request.session.pop(FLOW_KEY, None)
@@ -65,4 +66,5 @@ def google_callback(request):
         return login_page(request, str(error), 403)
     login(request, account.auth_user, backend="django.contrib.auth.backends.ModelBackend")
     messages.success(request, f"{'已建立平台帳號並' if created else '已'}以 {account.email} 登入（ID {account.public_id}）。")
-    return redirect(flow["next"])
+    # A plain redirect: redirect() would treat a bare word such as "foo" as a URL name and fail with HTTP 500.
+    return HttpResponseRedirect(flow["next"])

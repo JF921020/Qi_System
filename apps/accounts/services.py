@@ -22,12 +22,8 @@ def internal_auth_user(email, sub):
     """Reuse one legacy Django account with the same email, otherwise create a password-less one."""
     User = get_user_model()
     legacy = list(User.objects.filter(email__iexact=email, platform_user__isnull=True)[:2])
-    if len(legacy) == 1:
-        user = legacy[0]
-        user.set_unusable_password()
-        user.save(update_fields=["password"])
-        return user
-    user = User(username=f"google_{sub}"[:150], email=email)
+    user = legacy[0] if len(legacy) == 1 else User(username=f"google_{sub}"[:150], email=email)
+    user.is_superuser = False  # every platform user is an ordinary user; no account carries extra rights
     user.set_unusable_password()
     user.save()
     return user
@@ -35,7 +31,11 @@ def internal_auth_user(email, sub):
 
 @transaction.atomic
 def resolve_google_user(claims):
-    """Create or map the platform user for verified Google claims; returns (PlatformUser, created)."""
+    """Create or map the platform user for verified Google claims; returns (PlatformUser, created).
+
+    Any verified Google account (limited by GOOGLE_ALLOWED_DOMAINS when set) becomes an ordinary user
+    who can use every platform feature. A disabled account (is_active = False) cannot sign in.
+    """
     sub = str(claims.get("sub") or "")
     email = str(claims.get("email") or "").strip().lower()
     if not sub or not email or claims.get("email_verified") is not True:
@@ -50,14 +50,11 @@ def resolve_google_user(claims):
         if PlatformUser.objects.filter(email=email).exists():
             raise GoogleAuthError("此信箱已綁定其他 Google 帳號，請聯絡系統管理者。")
         account = PlatformUser(google_sub=sub, email=email, username=unique_username(email),
-                               role=settings.GOOGLE_DEFAULT_ROLE, auth_user=internal_auth_user(email, sub))
+                               auth_user=internal_auth_user(email, sub))
     elif account.email != email and not PlatformUser.objects.filter(email=email).exists():
         account.email = email  # Google sub is the stable key; keep the latest verified email.
     if not account.is_active:
         raise GoogleAuthError("此帳號已停用，請聯絡系統管理者。")
     account.last_login_at = timezone.now()
     account.save()
-    if email in settings.PLATFORM_SUPERUSER_EMAILS and not account.auth_user.is_superuser:
-        account.auth_user.is_superuser = True
-        account.auth_user.save(update_fields=["is_superuser"])
     return account, created

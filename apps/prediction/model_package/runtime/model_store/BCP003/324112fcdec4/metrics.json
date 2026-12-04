@@ -1,0 +1,37 @@
+{
+  "coil_model": "BCP003",
+  "n": 100,
+  "loo_folds": 100,
+  "data_kind": "synthetic_not_measured",
+  "measured_validation": false,
+  "formula": {
+    "mae_pp": 0.22891674179762944,
+    "rmse_pp": 0.23982157407869845,
+    "max_error_pp": 0.36604538564391476,
+    "r2": -3.9949287650891776
+  },
+  "mean_delta": {
+    "mae_pp": 0.058715915856653283,
+    "rmse_pp": 0.07221701413970245,
+    "max_error_pp": 0.16525252450922778,
+    "r2": 0.5470691971189577
+  },
+  "xgboost_delta": {
+    "mae_pp": 0.008150631786677423,
+    "rmse_pp": 0.010706078101590378,
+    "max_error_pp": 0.026284019551084725,
+    "r2": 0.9900456337616169
+  },
+  "parameters": {
+    "n_estimators": 700,
+    "max_depth": 2,
+    "learning_rate": 0.03,
+    "subsample": 1.0,
+    "colsample_bytree": 1.0,
+    "min_child_weight": 1,
+    "reg_alpha": 0.0,
+    "reg_lambda": 1.0,
+    "random_state": 42
+  },
+  "note": "Hyperparameters inherited from ACP925; not tuned on these LOO labels. Final100 fit is not a test score."
+}

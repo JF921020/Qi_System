@@ -87,6 +87,10 @@ function switchDisplayTab(tabId) {
         else splitEl.classList.remove('collapsed');
     }
 
+    // 「💾 紀錄到歷史數據」按鈕只在效能計算分頁顯示（僅管理者頁面有此按鈕）
+    const recordRowEl = document.querySelector('.hist-record-row');
+    if (recordRowEl) recordRowEl.style.display = (tabId === 'calc') ? '' : 'none';
+
     // 效能計算分頁的結果內容已改為浮層顯示，欄3(display-panel)在此分頁不再需要，隱藏以避免出現空白大卡片
     const displayPanelEl = document.querySelector('.display-panel');
     if (displayPanelEl) displayPanelEl.style.display = (tabId === 'calc') ? 'none' : 'flex';

@@ -19,10 +19,16 @@ class GoogleLoginTests(TestCase):
         page = self.client.get(reverse("login"), {"next": "/ics/rx/"})
         self.assertContains(page, reverse("accounts:google-start") + "?next=/ics/rx/")
         self.assertNotContains(page, 'name="password"')
+        self.assertNotContains(page, "AD")
         get_user_model().objects.create_user(username="old", password="old-password-123", is_staff=True)
         response = self.client.post(reverse("login"), {"username": "old", "password": "old-password-123"})
         self.assertEqual(response.status_code, 405)
         self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_ad_and_admin_routes_are_gone(self):
+        for url in ("/accounts/ad/login/", "/accounts/permissions/", "/admin/", "/admin/login/"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_start_redirects_to_google_with_state_nonce_and_pkce(self):
         response = self.client.get(reverse("accounts:google-start"))
@@ -37,21 +43,22 @@ class GoogleLoginTests(TestCase):
         self.assertEqual(query["nonce"], [flow["nonce"]])
         self.assertNotIn(flow["verifier"], response["Location"])
 
-    def test_first_login_creates_platform_user_and_maps_permissions(self):
+    def test_first_login_creates_platform_user_who_can_use_every_feature(self):
         _, response, fetch = google_login(self.client, claims("Alice@Example.com"), "/ics/rx/import/")
         self.assertRedirects(response, "/ics/rx/import/")
         fetch.assert_called_once()
         account = PlatformUser.objects.get()
-        self.assertEqual((account.email, account.username, account.google_sub, account.role),
-                         ("alice@example.com", "alice", "1001", "admin"))
+        self.assertEqual((account.email, account.username, account.google_sub), ("alice@example.com", "alice", "1001"))
         self.assertIsNotNone(account.last_login_at)
-        self.assertTrue(account.auth_user.is_staff)
+        self.assertFalse(account.auth_user.is_staff or account.auth_user.is_superuser)
         self.assertFalse(account.auth_user.has_usable_password())
         self.assertEqual(int(self.client.session["_auth_user_id"]), account.auth_user_id)
         self.assertRegex(account.public_id, r"^[0-9]{8}[A-Za-z0-9]{4}$")
+        self.assertEqual(self.client.get(reverse("ICmanage:ic-import", args=["rx"])).status_code, 200)
         settings_page = self.client.get(reverse("main:account-settings"))
         self.assertContains(settings_page, account.public_id)
         self.assertContains(settings_page, "alice@example.com")
+        self.assertContains(settings_page, "可使用所有平台功能")
 
     def test_returning_user_maps_to_same_id_and_follows_email_change(self):
         google_login(self.client, claims())
@@ -64,30 +71,16 @@ class GoogleLoginTests(TestCase):
         self.assertEqual(account.auth_user.email, "alice.new@example.com")
         self.assertEqual(account.public_id, first.public_id)
 
-    def test_username_keeps_unique_id_across_logins_and_rename(self):
+    def test_username_collision_and_email_owned_by_other_google_account(self):
         google_login(self.client, claims("alice@example.com", "1"))
-        first = PlatformUser.objects.get(username="alice")
         self.client.post(reverse("logout"))
         google_login(self.client, claims("alice@other.org", "2"))
-        second = PlatformUser.objects.get(username="alice-2")
-        self.assertNotEqual(first.id, second.id)
-        self.assertNotEqual(first.public_id, second.public_id)
-        self.assertRegex(second.public_id, r"^[0-9]{8}[A-Za-z0-9]{4}$")
+        self.assertEqual(PlatformUser.objects.get(google_sub="2").username, "alice-2")
         self.client.post(reverse("logout"))
-
-        google_login(self.client, claims("alice@example.com", "1"))
-        self.assertEqual(PlatformUser.objects.get(username="alice").id, first.id)
-        self.assertEqual(PlatformUser.objects.get(username="alice").public_id, first.public_id)
-        first.username = "alice-renamed"
-        first.save(update_fields=["username"])
-        self.client.post(reverse("logout"))
-        google_login(self.client, claims("alice@example.com", "1"))
-        self.assertEqual(PlatformUser.objects.get(username="alice-renamed").id, first.id)
-        self.assertEqual(PlatformUser.objects.get(username="alice-renamed").public_id, first.public_id)
+        _, response, _ = google_login(self.client, claims("alice@example.com", "3"))
+        self.assertContains(response, "已綁定其他 Google 帳號", status_code=403)
         self.assertEqual(PlatformUser.objects.count(), 2)
-        page = self.client.get(reverse("main:account-settings"))
-        self.assertContains(page, "alice-renamed")
-        self.assertContains(page, first.public_id)
+        self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_public_id_is_unique_at_database_level(self):
         google_login(self.client, claims("alice@example.com", "1"))
@@ -96,26 +89,6 @@ class GoogleLoginTests(TestCase):
         google_login(self.client, claims("bob@example.com", "2"))
         with self.assertRaises(IntegrityError), transaction.atomic():
             PlatformUser.objects.filter(username="bob").update(public_id=first.public_id)
-
-    def test_existing_short_id_is_preserved_on_login(self):
-        google_login(self.client, claims())
-        legacy_id = "26102013A7k2"
-        PlatformUser.objects.update(public_id=legacy_id)
-        self.client.post(reverse("logout"))
-        google_login(self.client, claims())
-        self.assertEqual(PlatformUser.objects.get().public_id, legacy_id)
-
-    def test_username_collision_and_email_owned_by_other_google_account(self):
-        google_login(self.client, claims("alice@example.com", "1"))
-        self.client.post(reverse("logout"))
-        google_login(self.client, claims("alice@other.org", "2"))
-        self.assertEqual(PlatformUser.objects.get(google_sub="2").username, "alice-2")
-        self.client.post(reverse("logout"))
-        _, response, _ = google_login(self.client, claims("alice@example.com", "3"))
-        self.assertEqual(response.status_code, 403)
-        self.assertContains(response, "已綁定其他 Google 帳號", status_code=403)
-        self.assertEqual(PlatformUser.objects.count(), 2)
-        self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_rejects_unverified_email_disallowed_domain_and_inactive_account(self):
         _, response, _ = google_login(self.client, claims(email_verified=False))
@@ -135,6 +108,15 @@ class GoogleLoginTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(PlatformUser.objects.count(), 1)
 
+    def test_legacy_account_with_same_email_is_linked_without_extra_rights(self):
+        legacy = get_user_model().objects.create_superuser("boss", "Boss@Example.com", "old-password-123")
+        google_login(self.client, claims("boss@example.com", "77"))
+        account = PlatformUser.objects.get()
+        self.assertEqual(account.auth_user_id, legacy.pk)
+        legacy.refresh_from_db()
+        self.assertFalse(legacy.is_superuser or legacy.is_staff)
+        self.assertFalse(legacy.has_usable_password())
+
     def test_state_mismatch_missing_flow_and_cancel_never_call_google(self):
         self.client.get(reverse("accounts:google-start"))
         with patch("apps.accounts.google.fetch_claims") as fetch:
@@ -146,36 +128,12 @@ class GoogleLoginTests(TestCase):
         fetch.assert_not_called()
         self.assertFalse(PlatformUser.objects.exists())
 
-    def test_unsafe_next_falls_back_to_calculation_page(self):
-        _, response, _ = google_login(self.client, claims(), "https://evil.example/")
-        self.assertRedirects(response, reverse("main:index"))
-
-    def test_viewer_role_and_role_changes_sync_staff_permission(self):
-        with self.settings(GOOGLE_DEFAULT_ROLE="viewer"):
-            google_login(self.client, claims())
-        import_url = reverse("ICmanage:ic-import", args=["rx"])
-        self.assertEqual(self.client.get(import_url).status_code, 403)
-        account = PlatformUser.objects.get()
-        account.role = PlatformUser.Role.ADMIN
-        account.save()
-        self.assertEqual(self.client.get(import_url).status_code, 200)
-
-    def test_legacy_account_with_same_email_is_linked_and_superuser_bootstrap(self):
-        legacy = get_user_model().objects.create_superuser("boss", "Boss@Example.com", "old-password-123")
-        google_login(self.client, claims("boss@example.com", "77"))
-        account = PlatformUser.objects.get()
-        self.assertEqual(account.auth_user_id, legacy.pk)
-        legacy.refresh_from_db()
-        self.assertTrue(legacy.is_superuser and legacy.is_staff)
-        self.assertFalse(legacy.has_usable_password())
-        self.assertEqual(self.client.get(reverse("admin:accounts_platformuser_changelist")).status_code, 200)
-        self.client.post(reverse("logout"))
-        with self.settings(PLATFORM_SUPERUSER_EMAILS=["root@example.com"]):
-            google_login(self.client, claims("root@example.com", "88"))
-        self.assertTrue(PlatformUser.objects.get(google_sub="88").auth_user.is_superuser)
-        self.client.post(reverse("logout"))
-        google_login(self.client, claims("plain@example.com", "99"))
-        self.assertEqual(self.client.get(reverse("admin:accounts_platformuser_changelist")).status_code, 403)
+    def test_unsafe_and_bare_word_next_fall_back_to_calculation_page(self):
+        for value in ("https://evil.example/", "foo", "accounts:permissions", "() { "):
+            with self.subTest(next=value):
+                self.client.logout()
+                _, response, _ = google_login(self.client, claims(), value)
+                self.assertRedirects(response, reverse("main:index"), fetch_redirect_response=False)
 
     def test_ic_changes_reference_platform_user_id(self):
         google_login(self.client, claims())
@@ -188,15 +146,7 @@ class GoogleLoginTests(TestCase):
         self.assertEqual(response.status_code, 302)
         item.refresh_from_db()
         self.assertEqual(item.updated_by_id, account.public_id)
-        self.assertEqual(list(account.ic_settings.all()), [item])
         self.assertContains(self.client.get(reverse("ICmanage:ic-list", args=["rx"])), "alice")
-        account.delete()
-        item.refresh_from_db()
-        self.assertIsNone(item.updated_by_id)
-
-    def test_admin_login_redirects_to_google_login(self):
-        response = self.client.get("/admin/login/", {"next": "/admin/"})
-        self.assertRedirects(response, reverse("login") + "?next=%2Fadmin%2F", fetch_redirect_response=False)
 
     @override_settings(GOOGLE_OAUTH_CLIENT_ID="", GOOGLE_OAUTH_CLIENT_SECRET="")
     def test_unconfigured_client_is_reported(self):

@@ -118,6 +118,7 @@ function clearCalculationResults() {
 }
 
 function triggerCalc() {
+    if (typeof requestCoilModelEfficiency === 'function') requestCoilModelEfficiency(state);
     clearCalculationResults();
     updateCurrentLimits();
     const input = {...state};
@@ -169,7 +170,7 @@ function renderCalculation(result, input) {
     const sysColor = effColor(sysEffPct, 80, 70);
 
     // 更新效能分頁；線圈效率固定使用橘黃色識別色，不依數值跳燈號
-    setText('effBadgeLarge', formatEfficiency(coilEff) + '%');
+    // 上方「線圈效率 (Coil)」改由線圈模型預測值顯示（qi-tool-coil-model.js），此處不再寫入物理公式結果
     setText('rxIcBadgeLarge', formatEfficiency(state.rxIcEff) + '%');
     setText('chargerIcBadgeLarge', formatEfficiency(state.chargerIcEff) + '%');
     setText('sysBadgeLarge', formatEfficiency(sysEffPct) + '%');

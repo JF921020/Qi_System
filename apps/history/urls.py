@@ -11,4 +11,5 @@ urlpatterns = [
     path("history/api/records/<int:pk>/delete/", views.record_delete, name="record-delete"),
     path("history/api/records/<int:pk>/images/<int:image_pk>/delete/", views.image_delete, name="image-delete"),
     path("history/images/<int:pk>", views.image, name="image"),
+    path("history/export/", views.export, name="export"),
 ]

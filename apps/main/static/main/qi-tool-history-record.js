@@ -6,10 +6,10 @@ let histEditingId = null;
 
 // 表單欄位名稱 ↔ 歷史數據列（catalog.record_row）的鍵
 const HIST_FIELD_KEYS = {
-    model: 'model', group: 'group', rx_ic: 'rxKey', charger_ic: 'chKey',
+    model: 'model', rx_ic: 'rxKey', charger_ic: 'chKey',
     capacity_mah: 'capacity', voltage_v: 'voltage', c_rate: 'crate', charge_time: 'chargeTime',
     shield: 'shield', ls_uh: 'ls', q_value: 'q', dcr_mohm: 'dcr', coil_eff_pct: 'coilEff',
-    coil_type: 'coilType', size: 'size', notes: 'notes',
+    coil_type: 'coilType', size: 'size',
 };
 
 function histInput(name) { return document.getElementById('hist_' + name); }
@@ -56,6 +56,12 @@ function showHistNotice(message, isError) {
     notice.hidden = false;
 }
 
+function setHistMeasurer(name, id) {
+    const el = document.getElementById('histMeasurer');
+    if (!el) return;
+    el.textContent = name ? `${name}${id ? '（ID：' + id + '）' : ''}` : '—（舊資料未記錄量測人員）';
+}
+
 function openHistoryModal(title, hint) {
     document.getElementById('histModalTitle').textContent = title;
     document.getElementById('histModalHint').textContent = hint;
@@ -78,6 +84,7 @@ function openHistoryRecord() {
     triggerCalc();
     resetHistoryForm();
     histEditingId = null;
+    setHistMeasurer(HIST_USER_NAME, HIST_USER_ID);
     document.getElementById('histDeleteBtn').hidden = true;
     document.getElementById('histExistingImages').hidden = true;
     const snapshot = lastHistorySnapshot;
@@ -97,23 +104,33 @@ function renderHistExistingImages(item) {
     const wrap = document.getElementById('histExistingImages');
     const list = document.getElementById('histExistingImageList');
     const ids = item.imageIds || [];
-    wrap.hidden = ids.length === 0;
+    const files = item.files || [];
+    wrap.hidden = ids.length === 0 && files.length === 0;
     list.innerHTML = ids.map((id, i) => `
         <figure>
             <img src="${escHtml(item.images[i])}" alt="${escHtml(item.model)} 線圈圖片 ${i + 1}" loading="lazy">
             <button type="button" class="dig-btn danger-btn" onclick="deleteHistoryImage(${id})">刪除</button>
+        </figure>`).join('') + files.map(f => `
+        <figure class="hist-existing-file">
+            <a href="${escHtml(f.url)}" download="${escHtml(f.name)}" title="下載 ${escHtml(f.name)}">
+                <span class="hcoil-file-icon" aria-hidden="true">${fileIcon(f.name)}</span>
+                <span class="hcoil-file-name">${escHtml(f.name)}</span>
+                <span class="hcoil-file-size">${formatFileSize(f.size)}</span>
+            </a>
+            <button type="button" class="dig-btn danger-btn" onclick="deleteHistoryImage(${f.id}, true)">刪除</button>
         </figure>`).join('');
 }
 
 function openHistoryEdit(id) {
     const item = HISTORY_DB.find(h => h.id === id);
-    if (!item || !HIST_API_URL) return;
+    if (!item || !HIST_API_URL || !canEditHistory(item)) return;
     resetHistoryForm();
     histEditingId = id;
+    setHistMeasurer(item.measuredByName, item.measuredBy);
     Object.entries(HIST_FIELD_KEYS).forEach(([name, key]) => setHistInput(name, item[key]));
     document.getElementById('histDeleteBtn').hidden = false;
     renderHistExistingImages(item);
-    openHistoryModal(`✎ 編輯 ${item.model}`, '修改後按「儲存」立即更新資料庫；新選的圖片會加在既有圖片之後。');
+    openHistoryModal(`✎ 編輯 ${item.model}`, '修改後按「儲存」立即更新資料庫；新選的圖片／文件會加在既有檔案之後。');
 }
 
 function histCsrfToken() {
@@ -155,7 +172,7 @@ async function submitHistoryRecord(event) {
         upsertHistoryRow(data.record);
         closeHistoryModal();
         switchDisplayTab('history');
-        const images = data.added_images ? `，新增 ${data.added_images} 張圖片` : '';
+        const images = data.added_images ? `，新增 ${data.added_images} 個圖片／文件` : '';
         showHistNotice(`${data.created ? '已紀錄' : '已更新'} ${data.record.model}${images}。`);
     } catch (error) {
         showHistErrors({ message: '無法連線到伺服器，未儲存：' + error.message });
@@ -166,17 +183,17 @@ async function submitHistoryRecord(event) {
 
 async function deleteHistoryRecord() {
     const item = HISTORY_DB.find(h => h.id === histEditingId);
-    if (!item || !window.confirm(`確定刪除「${item.model}」及其線圈圖片？此動作無法復原。`)) return;
+    if (!item || !window.confirm(`確定刪除「${item.model}」及其線圈圖片與文件？此動作無法復原。`)) return;
     const { ok, data } = await postHistory(`${HIST_API_URL}${item.id}/delete/`);
     if (!ok) { showHistErrors(data); return; }
     HISTORY_DB.splice(HISTORY_DB.findIndex(h => h.id === item.id), 1);
     refreshHistoryView();
     closeHistoryModal();
-    showHistNotice(`已刪除 ${item.model} 及其線圈圖片。`);
+    showHistNotice(`已刪除 ${item.model} 及其線圈圖片與文件。`);
 }
 
-async function deleteHistoryImage(imageId) {
-    if (!histEditingId || !window.confirm('確定刪除這張線圈圖片？')) return;
+async function deleteHistoryImage(imageId, isFile) {
+    if (!histEditingId || !window.confirm(isFile ? '確定刪除這份文件？' : '確定刪除這張線圈圖片？')) return;
     const { ok, data } = await postHistory(`${HIST_API_URL}${histEditingId}/images/${imageId}/delete/`);
     if (!ok) { showHistErrors(data); return; }
     upsertHistoryRow(data.record);

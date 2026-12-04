@@ -1,0 +1,692 @@
+{
+  "ACP925": {
+    "assumptions": {
+      "kind": "authorized_research_assumptions_not_datasheet_or_measurement",
+      "seed": 2026102103,
+      "nominal_L_uH": 17,
+      "nominal_ACR_mOhm": 445.05895925855395,
+      "nominal_lead_mm": 50,
+      "extra_ACR_fraction_base": 0.05,
+      "relative_L_coefficient": 2.0,
+      "relative_ACR_coefficient": 1.0,
+      "relative_lead_coefficient": 0.25,
+      "extra_ACR_fraction_bounds": [
+        0.01,
+        0.1
+      ],
+      "noise_half_width_percentage_points": 0.003,
+      "extra_loss_rule": "rho=clip(0.05+2*(L/17-1)+(ACR/ACR0-1)+0.25*(leadL/50-1),0.01,0.10)",
+      "reference_rule": "ACR_ref=ACR*(1+rho); Q_ref=Qrx/(1+rho); eta_ref_clean=eff(k,QTx,Q_ref)",
+      "noisy_reference_rule": "eta_ref=eta_ref_clean+Uniform(-0.003,+0.003) percentage points",
+      "target_rule": "delta_eff_synthetic=eta_ref-formula_efficiency_percent",
+      "random_noise_not_predictable_from_features": true,
+      "parameters_fixed_before_evaluation": {
+        "n_estimators": 700,
+        "max_depth": 2,
+        "learning_rate": 0.03,
+        "subsample": 1.0,
+        "colsample_bytree": 1.0,
+        "min_child_weight": 1,
+        "reg_alpha": 0.0,
+        "reg_lambda": 1.0,
+        "random_state": 42
+      },
+      "hyperparameters_selected_on_previous_formula_surrogate_task_not_retuned_on_new_delta_LOO": true,
+      "extra_ACR_fraction_is_not_factory_tolerance": true,
+      "reference_is_not_measured_efficiency": true
+    },
+    "geometry": {
+      "outer_length_mm": {
+        "value": 41.4,
+        "unit": "mm",
+        "value_kind": "derived_geometry_assumption",
+        "source": "A/B明示公差 + D/E Ref研究範圍",
+        "note": "假設兩側等邊距，外長=B-2D、外寬=A-2E；不可冒稱原圖明示的線圈外徑公差",
+        "variable": true,
+        "derived": true,
+        "lower": 40.7,
+        "upper": 42.1
+      },
+      "outer_width_mm": {
+        "value": 29.4,
+        "unit": "mm",
+        "value_kind": "derived_geometry_assumption",
+        "source": "A/B明示公差 + D/E Ref研究範圍",
+        "note": "假設兩側等邊距，外長=B-2D、外寬=A-2E；不可冒稱原圖明示的線圈外徑公差",
+        "variable": true,
+        "derived": true,
+        "lower": 28.7,
+        "upper": 30.1
+      },
+      "inner_length_mm": {
+        "value": 32.8,
+        "unit": "mm",
+        "value_kind": "spec_ref_plus_authorized_tolerance",
+        "source": "PDF第4頁K/L Ref；使用者指定ISO2768-1:1989表1 m級作研究假設",
+        "note": "不是原廠明示公差或已量測製程分布",
+        "variable": true,
+        "lower": 32.5,
+        "upper": 33.099999999999994
+      },
+      "inner_width_mm": {
+        "value": 20.8,
+        "unit": "mm",
+        "value_kind": "spec_ref_plus_authorized_tolerance",
+        "source": "PDF第4頁K/L Ref；使用者指定ISO2768-1:1989表1 m級作研究假設",
+        "note": "不是原廠明示公差或已量測製程分布",
+        "variable": true,
+        "lower": 20.6,
+        "upper": 21.0
+      },
+      "outer_radius_mm": {
+        "value": 12.8,
+        "unit": "mm",
+        "value_kind": "authorized_radius_research_assumption",
+        "source": "ACP925 PDF第4頁/圖面J=12.80 Ref；研究解讀為外圓角，±0.2非宣稱ISO半徑表標準",
+        "note": "不是實測；Ref範圍是研究設定",
+        "variable": true,
+        "lower": 12.600000000000001,
+        "upper": 13.0
+      },
+      "coil_thickness_mm": {
+        "value": 0.6,
+        "unit": "mm",
+        "value_kind": "fixed_reference_context",
+        "source": "C:\\Users\\phipp\\.codex\\.chatgpt-projects\\g-p-6abe0abbd0708191ae4ec54def5ebfcb\\outputs\\coil_efficiency_separated_v2\\data\\project_specs.json",
+        "note": "公差或圖面完整定義未核實者固定，不代表零公差",
+        "variable": false
+      },
+      "wire_diameter_mm": {
+        "value": 0.3,
+        "unit": "mm",
+        "value_kind": "fixed_reference_context",
+        "source": "C:\\Users\\phipp\\.codex\\.chatgpt-projects\\g-p-6abe0abbd0708191ae4ec54def5ebfcb\\outputs\\coil_efficiency_separated_v2\\data\\project_specs.json",
+        "note": "公差或圖面完整定義未核實者固定，不代表零公差",
+        "variable": false
+      },
+      "strand_count": {
+        "value": 1,
+        "unit": "count",
+        "value_kind": "fixed_reference_context",
+        "source": "C:\\Users\\phipp\\.codex\\.chatgpt-projects\\g-p-6abe0abbd0708191ae4ec54def5ebfcb\\outputs\\coil_efficiency_separated_v2\\data\\project_specs.json",
+        "note": "公差或圖面完整定義未核實者固定，不代表零公差",
+        "variable": false
+      },
+      "turns": {
+        "value": 13,
+        "unit": "count",
+        "value_kind": "fixed_reference_context",
+        "source": "C:\\Users\\phipp\\.codex\\.chatgpt-projects\\g-p-6abe0abbd0708191ae4ec54def5ebfcb\\outputs\\coil_efficiency_separated_v2\\data\\project_specs.json",
+        "note": "公差或圖面完整定義未核實者固定，不代表零公差",
+        "variable": false
+      },
+      "shield_length_mm": {
+        "value": 43.4,
+        "unit": "mm",
+        "value_kind": "datasheet_tolerance",
+        "source": "ACP925 PDF第4頁/圖面B=43.40±0.50",
+        "note": "不是實測；Ref範圍是研究設定",
+        "variable": true,
+        "lower": 42.9,
+        "upper": 43.9
+      },
+      "shield_width_mm": {
+        "value": 31.4,
+        "unit": "mm",
+        "value_kind": "datasheet_tolerance",
+        "source": "ACP925 PDF第4頁/圖面A=31.40±0.50",
+        "note": "不是實測；Ref範圍是研究設定",
+        "variable": true,
+        "lower": 30.9,
+        "upper": 31.9
+      },
+      "edge_long_mm": {
+        "value": 1,
+        "unit": "mm",
+        "value_kind": "authorized_ref_linear_tolerance",
+        "source": "ACP925 PDF第4頁/圖面D=1.00 Ref；研究映射為長向每側邊距",
+        "note": "不是實測；Ref範圍是研究設定",
+        "variable": true,
+        "lower": 0.9,
+        "upper": 1.1
+      },
+      "edge_short_mm": {
+        "value": 1,
+        "unit": "mm",
+        "value_kind": "authorized_ref_linear_tolerance",
+        "source": "ACP925 PDF第4頁/圖面E=1.00 Ref；研究映射為寬向每側邊距",
+        "note": "不是實測；Ref範圍是研究設定",
+        "variable": true,
+        "lower": 0.9,
+        "upper": 1.1
+      },
+      "inner_radius_mm": {
+        "value": 7.5,
+        "unit": "mm",
+        "value_kind": "authorized_radius_research_assumption",
+        "source": "ACP925 PDF第4頁/圖面M=7.50 Ref；研究解讀為內圓角，±0.2非宣稱ISO半徑表標準",
+        "note": "不是實測；Ref範圍是研究設定",
+        "variable": true,
+        "lower": 7.3,
+        "upper": 7.7
+      },
+      "lead_length_mm": {
+        "value": 50,
+        "unit": "mm",
+        "value_kind": "datasheet_tolerance",
+        "source": "ACP925 PDF第4頁/圖面F=50.00±2.00；以每根引線長度近似",
+        "note": "不是實測；Ref範圍是研究設定",
+        "variable": true,
+        "lower": 48,
+        "upper": 52
+      },
+      "stripped_length_mm": {
+        "value": 1.6,
+        "unit": "mm",
+        "value_kind": "datasheet_tolerance_context_only",
+        "source": "ACP925 PDF第4頁/圖面G=1.60±0.70；只保留幾何情境，尚未建立剝線/接點損耗模型",
+        "note": "不是實測；Ref範圍是研究設定",
+        "variable": true,
+        "lower": 0.9000000000000001,
+        "upper": 2.3
+      }
+    }
+  },
+  "ACP212": {
+    "assumptions": [
+      {
+        "name": "k",
+        "value": 0.75,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用ACP925歷史情境值；不是此型號的k，不代表一般實物；沒有計算磁通量。"
+      },
+      {
+        "name": "QTx",
+        "value": 21.35,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用老師預設研究值；沒有確認此型號配對的發射端Q。"
+      },
+      {
+        "name": "freq",
+        "value": 100.0,
+        "kind": "assumed_operating_frequency_kHz",
+        "note": "以100kHz規格測試點作模擬工作點；BHC2505正式Word未確認頻率。"
+      },
+      {
+        "name": "Q0",
+        "value": 25.0,
+        "kind": "assumed_electrical_baseline",
+        "note": "研究情境基準；不是將Q下限當名目；ACR由2πfL/Q推導。"
+      }
+    ],
+    "simulation_rules": {
+      "samples": 100,
+      "seed": 2026110400,
+      "k": 0.75,
+      "QTx": 21.35,
+      "frequency_kHz": 100.0,
+      "L_intrinsic_half_width_fraction": 0.01,
+      "ACR_intrinsic_half_width_fraction": 0.02,
+      "extra_loss_base": 0.05,
+      "extra_loss_bounds": [
+        0.01,
+        0.1
+      ],
+      "relative_L_coefficient": 2.0,
+      "relative_ACR_coefficient": 1.0,
+      "noise_half_width_pp": 0.003
+    },
+    "limitations": [
+      "線圈圓角 半徑: 沒有公差，不把名目值當成規格最小／最大。",
+      "線材直徑（原欄：線圈直徑）: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 股數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 圈數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 厚度: 沒有公差，不把名目值當成規格最小／最大。",
+      "電感量: IC推薦或測試系統數值排除於本線圈規格範圍。",
+      "直流電阻 (DCR): 其他來源值並列保留於原始記載，不混成樣本。 單側限制不補另一端，也不當名目值。",
+      "交流電阻 (ACR): 沒有公差，不把名目值當成規格最小／最大。",
+      "工作頻率: 1V/100kHz為量測條件，非已確認工作頻率。",
+      "接收端 Q 值: 單側限制不補另一端，也不當名目值。",
+      "繞線方式: 其他來源值並列保留於原始記載，不混成樣本。",
+      "隔磁片 Y: 其他來源值並列保留於原始記載，不混成樣本。",
+      "隔磁片 厚度: 厚度箭頭／尺寸表差異待確認。",
+      "隔磁片材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "線圈底部至外殼距離: 沒有公差，不把名目值當成規格最小／最大。",
+      "測試 環境溫度: IC推薦或測試系統數值排除於本線圈規格範圍。 沒有公差，不把名目值當成規格最小／最大。",
+      "Tx-Rx 氣隙: 效率曲線或模擬氣隙不能當作尺寸加工公差。",
+      "未建模磁片材料與外殼的電磁損耗；保留已知數值欄位，不能以特徵重要度推論因果。",
+      "沒有實測效率。模擬對照效率含人工損耗規則及隨機擾動；驗證只衡量學習該情境的能力。",
+      "ISO 2768-m僅套Ref線性尺寸，未將未列公差的線徑、角度或半徑當成線性尺寸套用。",
+      "各自尺寸方向依整合表原X/Y保留；不混用另一份總表的長短邊標籤。"
+    ]
+  },
+  "ACP569": {
+    "assumptions": [
+      {
+        "name": "k",
+        "value": 0.75,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用ACP925歷史情境值；不是此型號的k，不代表一般實物；沒有計算磁通量。"
+      },
+      {
+        "name": "QTx",
+        "value": 21.35,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用老師預設研究值；沒有確認此型號配對的發射端Q。"
+      },
+      {
+        "name": "freq",
+        "value": 100.0,
+        "kind": "assumed_operating_frequency_kHz",
+        "note": "以100kHz規格測試點作模擬工作點；BHC2505正式Word未確認頻率。"
+      },
+      {
+        "name": "Q0",
+        "value": 25.0,
+        "kind": "assumed_electrical_baseline",
+        "note": "研究情境基準；不是將Q下限當名目；ACR由2πfL/Q推導。"
+      }
+    ],
+    "simulation_rules": {
+      "samples": 100,
+      "seed": 2026110401,
+      "k": 0.75,
+      "QTx": 21.35,
+      "frequency_kHz": 100.0,
+      "L_intrinsic_half_width_fraction": 0.01,
+      "ACR_intrinsic_half_width_fraction": 0.02,
+      "extra_loss_base": 0.05,
+      "extra_loss_bounds": [
+        0.01,
+        0.1
+      ],
+      "relative_L_coefficient": 2.0,
+      "relative_ACR_coefficient": 1.0,
+      "noise_half_width_pp": 0.003
+    },
+    "limitations": [
+      "線圈外徑 X: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈外徑 Y: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈圓角 半徑: 沒有公差，不把名目值當成規格最小／最大。",
+      "線材直徑（原欄：線圈直徑）: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 股數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 圈數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 厚度: 沒有公差，不把名目值當成規格最小／最大。",
+      "電感量: IC推薦或測試系統數值排除於本線圈規格範圍。",
+      "直流電阻 (DCR): 其他來源值並列保留於原始記載，不混成樣本。 IC推薦或測試系統數值排除於本線圈規格範圍。 單側限制不補另一端，也不當名目值。",
+      "交流電阻 (ACR): IC推薦或測試系統數值排除於本線圈規格範圍。 沒有公差，不把名目值當成規格最小／最大。",
+      "工作頻率: IC推薦或測試系統數值排除於本線圈規格範圍。 1V/100kHz為量測條件，非已確認工作頻率。",
+      "接收端 Q 值: 單側限制不補另一端，也不當名目值。",
+      "繞線方式: 其他來源值並列保留於原始記載，不混成樣本。",
+      "隔磁片 是否包邊: 其他來源值並列保留於原始記載，不混成樣本。",
+      "隔磁片材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "包邊尺寸: 沒有公差，不把名目值當成規格最小／最大。",
+      "外殼材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "線圈底部至外殼距離: 沒有公差，不把名目值當成規格最小／最大。",
+      "測試 環境溫度: 沒有公差，不把名目值當成規格最小／最大。",
+      "Tx-Rx 氣隙: 效率曲線或模擬氣隙不能當作尺寸加工公差。",
+      "未建模磁片材料與外殼的電磁損耗；保留已知數值欄位，不能以特徵重要度推論因果。",
+      "沒有實測效率。模擬對照效率含人工損耗規則及隨機擾動；驗證只衡量學習該情境的能力。",
+      "ISO 2768-m僅套Ref線性尺寸，未將未列公差的線徑、角度或半徑當成線性尺寸套用。",
+      "各自尺寸方向依整合表原X/Y保留；不混用另一份總表的長短邊標籤。"
+    ]
+  },
+  "ACP367": {
+    "assumptions": [
+      {
+        "name": "k",
+        "value": 0.75,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用ACP925歷史情境值；不是此型號的k，不代表一般實物；沒有計算磁通量。"
+      },
+      {
+        "name": "QTx",
+        "value": 21.35,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用老師預設研究值；沒有確認此型號配對的發射端Q。"
+      },
+      {
+        "name": "freq",
+        "value": 100.0,
+        "kind": "assumed_operating_frequency_kHz",
+        "note": "以100kHz規格測試點作模擬工作點；BHC2505正式Word未確認頻率。"
+      },
+      {
+        "name": "ACR0",
+        "value": 450.0,
+        "kind": "assumed_electrical_baseline",
+        "note": "取規格ACR上限90%作情境起點；90%為可調假設，不是規格給的典型值。"
+      }
+    ],
+    "simulation_rules": {
+      "samples": 100,
+      "seed": 2026110402,
+      "k": 0.75,
+      "QTx": 21.35,
+      "frequency_kHz": 100.0,
+      "L_intrinsic_half_width_fraction": 0.01,
+      "ACR_intrinsic_half_width_fraction": 0.02,
+      "extra_loss_base": 0.05,
+      "extra_loss_bounds": [
+        0.01,
+        0.1
+      ],
+      "relative_L_coefficient": 2.0,
+      "relative_ACR_coefficient": 1.0,
+      "noise_half_width_pp": 0.003
+    },
+    "limitations": [
+      "線圈外徑 X: 平均為原供應商PDF第8頁尺寸#2／#5的5筆實測。",
+      "線圈外徑 Y: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈內徑 X: 平均為原供應商PDF第8頁尺寸#2／#5的5筆實測。",
+      "線圈內徑 Y: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈圓角 半徑: 沒有公差，不把名目值當成規格最小／最大。",
+      "線材直徑（原欄：線圈直徑）: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 股數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 圈數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 厚度: 其他來源值並列保留於原始記載，不混成樣本。 單側限制不補另一端，也不當名目值。",
+      "電感量: IC推薦或測試系統數值排除於本線圈規格範圍。",
+      "直流電阻 (DCR): IC推薦或測試系統數值排除於本線圈規格範圍。 單側限制不補另一端，也不當名目值。",
+      "交流電阻 (ACR): IC推薦或測試系統數值排除於本線圈規格範圍。 單側限制不補另一端，也不當名目值。",
+      "工作頻率: IC推薦或測試系統數值排除於本線圈規格範圍。 1V/100kHz為量測條件，非已確認工作頻率。",
+      "耦合係數  k: 沒有公差，不把名目值當成規格最小／最大。",
+      "接收端 Q 值: 單側限制不補另一端，也不當名目值。",
+      "繞線方式: 其他來源值並列保留於原始記載，不混成樣本。",
+      "隔磁片 X: 圖面34.30±0.2與BOM34.3並列；實體界線仍待確認。",
+      "隔磁片 Y: 其他來源值並列保留於原始記載，不混成樣本。 沒有公差，不把名目值當成規格最小／最大。",
+      "隔磁片 厚度: 其他來源值並列保留於原始記載，不混成樣本。 單側限制不補另一端，也不當名目值。",
+      "隔磁片材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "包邊尺寸: 沒有公差，不把名目值當成規格最小／最大。",
+      "外殼材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "線圈底部至外殼距離: 沒有公差，不把名目值當成規格最小／最大。",
+      "測試 環境溫度: 沒有公差，不把名目值當成規格最小／最大。",
+      "Tx-Rx 氣隙: IC推薦或測試系統數值排除於本線圈規格範圍。 效率曲線或模擬氣隙不能當作尺寸加工公差。",
+      "未建模磁片材料與外殼的電磁損耗；保留已知數值欄位，不能以特徵重要度推論因果。",
+      "沒有實測效率。模擬對照效率含人工損耗規則及隨機擾動；驗證只衡量學習該情境的能力。",
+      "ISO 2768-m僅套Ref線性尺寸，未將未列公差的線徑、角度或半徑當成線性尺寸套用。",
+      "各自尺寸方向依整合表原X/Y保留；不混用另一份總表的長短邊標籤。"
+    ]
+  },
+  "BCP008": {
+    "assumptions": [
+      {
+        "name": "k",
+        "value": 0.75,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用ACP925歷史情境值；不是此型號的k，不代表一般實物；沒有計算磁通量。"
+      },
+      {
+        "name": "QTx",
+        "value": 21.35,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用老師預設研究值；沒有確認此型號配對的發射端Q。"
+      },
+      {
+        "name": "freq",
+        "value": 100.0,
+        "kind": "assumed_operating_frequency_kHz",
+        "note": "以100kHz規格測試點作模擬工作點；BHC2505正式Word未確認頻率。"
+      },
+      {
+        "name": "Q0",
+        "value": 25.0,
+        "kind": "assumed_electrical_baseline",
+        "note": "研究情境基準；不是將Q下限當名目；ACR由2πfL/Q推導。"
+      },
+      {
+        "name": "coilX",
+        "value": 25.48,
+        "kind": "assumed_fixed_dimension",
+        "note": "只有Max；以98% Max作固定情境，不補下限或宣稱製造公差。"
+      },
+      {
+        "name": "coilY",
+        "value": 34.593999999999994,
+        "kind": "assumed_fixed_dimension",
+        "note": "只有Max；以98% Max作固定情境，不補下限或宣稱製造公差。"
+      }
+    ],
+    "simulation_rules": {
+      "samples": 100,
+      "seed": 2026110403,
+      "k": 0.75,
+      "QTx": 21.35,
+      "frequency_kHz": 100.0,
+      "L_intrinsic_half_width_fraction": 0.01,
+      "ACR_intrinsic_half_width_fraction": 0.02,
+      "extra_loss_base": 0.05,
+      "extra_loss_bounds": [
+        0.01,
+        0.1
+      ],
+      "relative_L_coefficient": 2.0,
+      "relative_ACR_coefficient": 1.0,
+      "noise_half_width_pp": 0.003
+    },
+    "limitations": [
+      "線圈外徑 X: 其他來源值並列保留於原始記載，不混成樣本。 單側限制不補另一端，也不當名目值。",
+      "線圈外徑 Y: 單側限制不補另一端，也不當名目值。",
+      "線圈圓角 半徑: 沒有公差，不把名目值當成規格最小／最大。",
+      "線材直徑（原欄：線圈直徑）: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 股數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 圈數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 厚度: 沒有公差，不把名目值當成規格最小／最大。",
+      "電感量: IC推薦或測試系統數值排除於本線圈規格範圍。",
+      "直流電阻 (DCR): 其他來源值並列保留於原始記載，不混成樣本。 IC推薦或測試系統數值排除於本線圈規格範圍。",
+      "交流電阻 (ACR): IC推薦或測試系統數值排除於本線圈規格範圍。 沒有公差，不把名目值當成規格最小／最大。",
+      "工作頻率: IC推薦或測試系統數值排除於本線圈規格範圍。 1V/100kHz為量測條件，非已確認工作頻率。",
+      "接收端 Q 值: 沒有公差，不把名目值當成規格最小／最大。",
+      "隔磁片 厚度: 其他來源值並列保留於原始記載，不混成樣本。 0.1與0.23為不同材料層，非公差上下限。",
+      "隔磁片材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "外殼材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "線圈底部至外殼距離: 沒有公差，不把名目值當成規格最小／最大。",
+      "測試 環境溫度: 沒有公差，不把名目值當成規格最小／最大。",
+      "Tx-Rx 氣隙: 效率曲線或模擬氣隙不能當作尺寸加工公差。",
+      "未建模磁片材料與外殼的電磁損耗；保留已知數值欄位，不能以特徵重要度推論因果。",
+      "沒有實測效率。模擬對照效率含人工損耗規則及隨機擾動；驗證只衡量學習該情境的能力。",
+      "ISO 2768-m僅套Ref線性尺寸，未將未列公差的線徑、角度或半徑當成線性尺寸套用。",
+      "各自尺寸方向依整合表原X/Y保留；不混用另一份總表的長短邊標籤。"
+    ]
+  },
+  "BCP003": {
+    "assumptions": [
+      {
+        "name": "k",
+        "value": 0.75,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用ACP925歷史情境值；不是此型號的k，不代表一般實物；沒有計算磁通量。"
+      },
+      {
+        "name": "QTx",
+        "value": 21.35,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用老師預設研究值；沒有確認此型號配對的發射端Q。"
+      },
+      {
+        "name": "freq",
+        "value": 100.0,
+        "kind": "assumed_operating_frequency_kHz",
+        "note": "以100kHz規格測試點作模擬工作點；BHC2505正式Word未確認頻率。"
+      }
+    ],
+    "simulation_rules": {
+      "samples": 100,
+      "seed": 2026110404,
+      "k": 0.75,
+      "QTx": 21.35,
+      "frequency_kHz": 100.0,
+      "L_intrinsic_half_width_fraction": 0.01,
+      "ACR_intrinsic_half_width_fraction": 0.02,
+      "extra_loss_base": 0.05,
+      "extra_loss_bounds": [
+        0.01,
+        0.1
+      ],
+      "relative_L_coefficient": 2.0,
+      "relative_ACR_coefficient": 1.0,
+      "noise_half_width_pp": 0.003
+    },
+    "limitations": [
+      "線圈外徑 X: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈外徑 Y: 沒有公差，不把名目值當成規格最小／最大。",
+      "線材直徑（原欄：線圈直徑）: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 股數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 圈數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 厚度: 沒有公差，不把名目值當成規格最小／最大。",
+      "電感量: 其他來源值並列保留於原始記載，不混成樣本。 IC推薦或測試系統數值排除於本線圈規格範圍。",
+      "直流電阻 (DCR): 其他來源值並列保留於原始記載，不混成樣本。 IC推薦或測試系統數值排除於本線圈規格範圍。",
+      "工作頻率: 1V/100kHz為量測條件，非已確認工作頻率。",
+      "繞線方式: 其他來源值並列保留於原始記載，不混成樣本。",
+      "隔磁片 X: 單側限制不補另一端，也不當名目值。",
+      "隔磁片 Y: 單側限制不補另一端，也不當名目值。",
+      "隔磁片 厚度: 沒有公差，不把名目值當成規格最小／最大。",
+      "隔磁片材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "外殼材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "線圈底部至外殼距離: 沒有公差，不把名目值當成規格最小／最大。",
+      "測試 環境溫度: IC推薦或測試系統數值排除於本線圈規格範圍。",
+      "未建模磁片材料與外殼的電磁損耗；保留已知數值欄位，不能以特徵重要度推論因果。",
+      "沒有實測效率。模擬對照效率含人工損耗規則及隨機擾動；驗證只衡量學習該情境的能力。",
+      "ISO 2768-m僅套Ref線性尺寸，未將未列公差的線徑、角度或半徑當成線性尺寸套用。",
+      "各自尺寸方向依整合表原X/Y保留；不混用另一份總表的長短邊標籤。"
+    ]
+  },
+  "BHC2504": {
+    "assumptions": [
+      {
+        "name": "k",
+        "value": 0.75,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用ACP925歷史情境值；不是此型號的k，不代表一般實物；沒有計算磁通量。"
+      },
+      {
+        "name": "QTx",
+        "value": 21.35,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用老師預設研究值；沒有確認此型號配對的發射端Q。"
+      },
+      {
+        "name": "freq",
+        "value": 100.0,
+        "kind": "assumed_operating_frequency_kHz",
+        "note": "以100kHz規格測試點作模擬工作點；BHC2505正式Word未確認頻率。"
+      }
+    ],
+    "simulation_rules": {
+      "samples": 100,
+      "seed": 2026110405,
+      "k": 0.75,
+      "QTx": 21.35,
+      "frequency_kHz": 100.0,
+      "L_intrinsic_half_width_fraction": 0.01,
+      "ACR_intrinsic_half_width_fraction": 0.02,
+      "extra_loss_base": 0.05,
+      "extra_loss_bounds": [
+        0.01,
+        0.1
+      ],
+      "relative_L_coefficient": 2.0,
+      "relative_ACR_coefficient": 1.0,
+      "noise_half_width_pp": 0.003
+    },
+    "limitations": [
+      "線圈外徑 X: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈外徑 Y: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈內徑 X: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈內徑 Y: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈圓角 半徑: 沒有公差，不把名目值當成規格最小／最大。",
+      "線材直徑（原欄：線圈直徑）: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 圈數: 區間中點不當作名目值或實測平均。",
+      "線圈 厚度: 沒有公差，不把名目值當成規格最小／最大。",
+      "直流電阻 (DCR): 其他來源值並列保留於原始記載，不混成樣本。 單側限制不補另一端，也不當名目值。",
+      "交流電阻 (ACR): 沒有公差，不把名目值當成規格最小／最大。",
+      "工作頻率: 1V/100kHz為量測條件，非已確認工作頻率。",
+      "接收端 Q 值: 沒有公差，不把名目值當成規格最小／最大。",
+      "繞線方式: 其他來源值並列保留於原始記載，不混成樣本。",
+      "隔磁片 厚度: 沒有公差，不把名目值當成規格最小／最大。",
+      "隔磁片材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "線圈底部至外殼距離: 沒有公差，不把名目值當成規格最小／最大。",
+      "測試 環境溫度: 沒有公差，不把名目值當成規格最小／最大。",
+      "未建模磁片材料與外殼的電磁損耗；保留已知數值欄位，不能以特徵重要度推論因果。",
+      "沒有實測效率。模擬對照效率含人工損耗規則及隨機擾動；驗證只衡量學習該情境的能力。",
+      "ISO 2768-m僅套Ref線性尺寸，未將未列公差的線徑、角度或半徑當成線性尺寸套用。",
+      "各自尺寸方向依整合表原X/Y保留；不混用另一份總表的長短邊標籤。"
+    ]
+  },
+  "BHC2505": {
+    "assumptions": [
+      {
+        "name": "k",
+        "value": 0.75,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用ACP925歷史情境值；不是此型號的k，不代表一般實物；沒有計算磁通量。"
+      },
+      {
+        "name": "QTx",
+        "value": 21.35,
+        "kind": "assumed_fixed_scenario",
+        "note": "沿用老師預設研究值；沒有確認此型號配對的發射端Q。"
+      },
+      {
+        "name": "freq",
+        "value": 100.0,
+        "kind": "assumed_operating_frequency_kHz",
+        "note": "以100kHz規格測試點作模擬工作點；BHC2505正式Word未確認頻率。"
+      },
+      {
+        "name": "L0",
+        "value": 17.5,
+        "kind": "assumed_interval_midpoint",
+        "note": "17–18µH中點作模擬基準，非規格名目或實測平均。"
+      },
+      {
+        "name": "ACR0",
+        "value": 220.5,
+        "kind": "assumed_electrical_baseline",
+        "note": "取規格ACR上限90%作情境起點；90%為可調假設，不是規格給的典型值。"
+      }
+    ],
+    "simulation_rules": {
+      "samples": 100,
+      "seed": 2026110406,
+      "k": 0.75,
+      "QTx": 21.35,
+      "frequency_kHz": 100.0,
+      "L_intrinsic_half_width_fraction": 0.01,
+      "ACR_intrinsic_half_width_fraction": 0.02,
+      "extra_loss_base": 0.05,
+      "extra_loss_bounds": [
+        0.01,
+        0.1
+      ],
+      "relative_L_coefficient": 2.0,
+      "relative_ACR_coefficient": 1.0,
+      "noise_half_width_pp": 0.003
+    },
+    "limitations": [
+      "線圈外徑 X: 其他來源值並列保留於原始記載，不混成樣本。",
+      "線圈內徑 X: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈內徑 Y: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈圓角 半徑: 其他來源值並列保留於原始記載，不混成樣本。 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 股數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 圈數: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈 厚度: 沒有公差，不把名目值當成規格最小／最大。",
+      "電感量: 其他來源值並列保留於原始記載，不混成樣本。 IC推薦或測試系統數值排除於本線圈規格範圍。 區間中點不當作名目值或實測平均。 依整合檔記錄的2505-DOC規格；本次未另取得Word原件複核。",
+      "直流電阻 (DCR): IC推薦或測試系統數值排除於本線圈規格範圍。 單側限制不補另一端，也不當名目值。 依整合檔記錄的2505-DOC規格；本次未另取得Word原件複核。",
+      "交流電阻 (ACR): 其他來源值並列保留於原始記載，不混成樣本。 IC推薦或測試系統數值排除於本線圈規格範圍。 單側限制不補另一端，也不當名目值。 依整合檔記錄的2505-DOC規格；本次未另取得Word原件複核。",
+      "工作頻率: IC推薦或測試系統數值排除於本線圈規格範圍。 1V/100kHz為量測條件，非已確認工作頻率。",
+      "耦合係數  k: 其他來源值並列保留於原始記載，不混成樣本。 沒有公差，不把名目值當成規格最小／最大。",
+      "接收端 Q 值: 其他來源值並列保留於原始記載，不混成樣本。 單側限制不補另一端，也不當名目值。 依整合檔記錄的2505-DOC規格；本次未另取得Word原件複核。",
+      "繞線方式: 其他來源值並列保留於原始記載，不混成樣本。",
+      "隔磁片 厚度: 其他來源值並列保留於原始記載，不混成樣本。",
+      "隔磁片材質: 其他來源值並列保留於原始記載，不混成樣本。",
+      "包邊尺寸: 沒有公差，不把名目值當成規格最小／最大。",
+      "線圈底部至外殼距離: 沒有公差，不把名目值當成規格最小／最大。",
+      "測試 環境溫度: 沒有公差，不把名目值當成規格最小／最大。",
+      "Tx-Rx 氣隙: 其他來源值並列保留於原始記載，不混成樣本。 IC推薦或測試系統數值排除於本線圈規格範圍。 效率曲線或模擬氣隙不能當作尺寸加工公差。",
+      "未建模磁片材料與外殼的電磁損耗；保留已知數值欄位，不能以特徵重要度推論因果。",
+      "沒有實測效率。模擬對照效率含人工損耗規則及隨機擾動；驗證只衡量學習該情境的能力。",
+      "ISO 2768-m僅套Ref線性尺寸，未將未列公差的線徑、角度或半徑當成線性尺寸套用。",
+      "各自尺寸方向依整合表原X/Y保留；不混用另一份總表的長短邊標籤。"
+    ]
+  }
+}

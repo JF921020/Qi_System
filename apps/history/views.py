@@ -1,18 +1,20 @@
 import logging
 from functools import wraps
 
-from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.models import platform_user_of
+from apps.accounts.permissions import can_manage_history
 from config.db_errors import describe
 
-from .catalog import record_row, records
+from .catalog import record_row, records, visible_records
+from .export import ExportError, build_workbook, export_filename, parse_rows
 from .forms import HistoryRecordForm
 from .models import CoilImage, HistoryRecord
 
@@ -20,19 +22,24 @@ logger = logging.getLogger(__name__)
 
 
 def manager_api(view):
-    """JSON endpoints for the main page's history dialog; only active managers may write."""
+    """JSON endpoints for the main page's history dialog; only users granted history management may write."""
     @require_POST
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        user = request.user
-        if not (user.is_authenticated and user.is_active and user.is_staff):
-            return JsonResponse({"message": "僅管理者可變更歷史數據，請先以管理者帳號登入。"}, status=403)
+        if not can_manage_history(request.user):
+            return JsonResponse({"message": "需有「歷史數據管理」權限才能變更歷史數據，請洽最高管理員授權。"},
+                                status=403)
         return view(request, *args, **kwargs)
     return wrapped
 
 
+def own_record(request, pk):
+    """Other people's records answer 404, exactly like records that do not exist."""
+    return get_object_or_404(visible_records(request.user), pk=pk)
+
+
 def row_response(pk, **extra):
-    return JsonResponse({"record": record_row(records().get(pk=pk), show_images=True), **extra})
+    return JsonResponse({"record": record_row(records().get(pk=pk)), **extra})
 
 
 def form_errors(form, status=400):
@@ -78,7 +85,7 @@ def add_save_error(form, error):
     if form.instance.pk:
         duplicate = duplicate.exclude(pk=form.instance.pk)
     if model and duplicate.exists():
-        form.add_error("model", "此機型已存在，請改用其他名稱或編輯既有資料；未寫入任何資料。")
+        form.add_error("model", "此機型名稱已被使用（可能是其他量測人員的紀錄），請改用其他名稱或編輯自己的既有資料；未寫入任何資料。")
         return
     form.add_error(None, "資料庫拒絕儲存，未寫入任何資料" + database_reason(error) +
                    "。多半是資料庫結構與程式版本不一致，請執行 python manage.py migrate 後重試。")
@@ -86,7 +93,7 @@ def add_save_error(form, error):
 
 @manager_api
 def record_save(request, pk=None):
-    item = get_object_or_404(HistoryRecord, pk=pk) if pk else None
+    item = own_record(request, pk) if pk else None
     form = HistoryRecordForm(request.POST, request.FILES, instance=item)
     if not form.is_valid():
         return form_errors(form)
@@ -98,13 +105,14 @@ def record_save(request, pk=None):
 
 @manager_api
 def record_delete(request, pk):
-    item = get_object_or_404(HistoryRecord, pk=pk)
+    item = own_record(request, pk)
     item.delete()
     return JsonResponse({"deleted": pk, "model": item.model})
 
 
 @manager_api
 def image_delete(request, pk, image_pk):
+    own_record(request, pk)
     image = get_object_or_404(CoilImage.objects.defer("data"), pk=image_pk, record_id=pk)
     image.delete()
     HistoryRecord.objects.filter(pk=pk).update(updated_by=platform_user_of(request.user), updated_at=timezone.now())
@@ -113,12 +121,30 @@ def image_delete(request, pk, image_pk):
 
 @require_GET
 def image(request, pk):
-    # Coil drawings come from supplier spec sheets: only signed-in, active users may read them.
-    if not (request.user.is_authenticated and request.user.is_active):
-        raise PermissionDenied("登入後才能檢視 Coil 圖面。")
-    item = get_object_or_404(CoilImage, pk=pk)
+    # Coil drawings and documents are as private as their record: only its measurer may fetch them.
+    # Images are shown inline; documents are never previewed, only downloaded.
+    item = get_object_or_404(CoilImage, pk=pk, record__in=visible_records(request.user).order_by())
     response = HttpResponse(bytes(item.data), content_type=item.content_type)
+    if not item.is_image or "download" in request.GET:
+        response["Content-Disposition"] = content_disposition_header(True, item.filename or f"file-{item.pk}")
     response["Cache-Control"] = "private, max-age=3600"
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Security-Policy"] = "default-src 'none'"
+    return response
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@require_POST
+def export(request):
+    # The page posts the filtered rows in display order together with the Rx / Charger efficiencies it
+    # looked up from the IC curves; all other values come from the database, limited to the user's own records.
+    try:
+        content = build_workbook(parse_rows(request.POST.get("rows")), request.user)
+    except ExportError as error:
+        return HttpResponse(str(error), status=400, content_type="text/plain; charset=utf-8")
+    response = HttpResponse(content, content_type=XLSX)
+    response["Content-Disposition"] = content_disposition_header(True, export_filename())
+    response["Cache-Control"] = "no-store"
     return response

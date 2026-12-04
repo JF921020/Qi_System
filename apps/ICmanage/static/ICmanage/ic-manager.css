@@ -44,6 +44,7 @@ small { display: block; color: var(--text-muted); margin-top: 6px; line-height: 
 .field input:not([type=checkbox]), .field select, .field textarea { width: 100%; }
 .field input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--primary); }
 .errorlist { color: #b91c1c; }
+.notice.errorlist { border-color: #fecaca; background: #fef2f2; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
 details { margin-top: 10px; }
 summary { cursor: pointer; color: var(--primary); }
@@ -64,6 +65,20 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .curve-table th { position: sticky; top: 0; }
 .curve-table td, .curve-table th { padding: 8px 10px; text-align: left; }
 .curve-table input { min-width: 110px; }
+/* IC import: second-step name confirmation. */
+.import-confirm { margin: 20px 0; padding-top: 16px; border-top: 1px dashed var(--border-color); }
+.import-confirm[hidden] { display: none; }
+.import-confirm h2 { margin: 0 0 6px; font-size: 17px; }
+.confirm-table { min-width: 620px; font-variant-numeric: tabular-nums; }
+.confirm-table td, .confirm-table th { padding: 10px 12px; vertical-align: middle; }
+.confirm-table input { width: 100%; min-width: 180px; }
+.confirm-table input.edited { border-color: var(--ic-accent); background: #f8fafc; }
+.confirm-table tr.rejected td { color: #b91c1c; background: #fef2f2; }
+.secondary-button { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+.secondary-button:hover { background: #e2e8f0; }
+.actions [hidden] { display: none; }
+/* IC import: rejection / error message in the status line stays red. */
+#import-status.error { padding: 10px 14px; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-weight: 600; white-space: pre-line; }
 /* History management: coil image grid and unlinked IC badge. */
 .heading .actions { gap: 12px; }
 .coil-manager h2 { margin: 0 0 12px; font-size: 17px; }
@@ -85,3 +100,4 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     .heading { align-items: flex-start; flex-direction: column; gap: 12px; padding: 16px; }
     .editor { padding: 18px; }
 }
+.ic-manager .editor input[data-setting-name] { background: #f1f3f5; color: #555; cursor: not-allowed; }

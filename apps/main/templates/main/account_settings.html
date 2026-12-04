@@ -9,18 +9,21 @@
     {% if platform_user %}
     <dl>
         <dt>平台使用者 ID</dt><dd style="overflow-wrap: anywhere;">{{ platform_user.public_id }}</dd>
-        <dt>信箱</dt><dd>{{ platform_user.email }}</dd>
-        <dt>登入方式</dt><dd>Google</dd>
+        {% if platform_user.ad_username %}<dt>AD 帳號</dt><dd>{{ platform_user.ad_username }}</dd>{% endif %}
+        <dt>信箱</dt><dd>{{ platform_user.email|default:"—" }}</dd>
+        <dt>登入方式</dt><dd>{{ platform_user.login_method }}</dd>
     </dl>
     {% endif %}
-    <p>權限：{% if user.is_superuser %}系統管理者{% elif user.is_staff %}管理者{% else %}檢視者{% endif %}</p>
+    <p>身分：{{ role_label }}</p>
+    {% if is_top_admin %}<p class="hint">最高管理員僅能授予其他使用者權限，無法使用平台功能。</p>
+    {% else %}<p>權限：{% if platform_user and platform_user.permission_labels %}{{ platform_user.permission_labels|join:"、" }}{% else %}無（可使用效能計算與瀏覽 IC 資料；需要更多權限請洽最高管理員）{% endif %}</p>{% endif %}
     <div class="actions">
-        {% if user.is_superuser %}<a class="button" href="{% url 'admin:accounts_platformuser_changelist' %}">帳號管理</a>{% endif %}
+        {% if is_top_admin %}<a class="button" href="{% url 'accounts:permissions' %}">使用者權限管理</a>{% endif %}
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">登出</button></form>
     </div>
 {% else %}
-    <p>目前尚未登入。以 Google 帳號登入後可匯入、編輯及刪除 IC 資料。</p>
-    <a class="button" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">使用 Google 登入</a>
+    <p>目前尚未登入。請以公司 AD 帳號登入；登入後的管理權限由最高管理員授予。</p>
+    <a class="button" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">登入</a>
 {% endif %}
 </section>
 {% endblock %}

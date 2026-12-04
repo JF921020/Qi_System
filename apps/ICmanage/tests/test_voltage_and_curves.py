@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
+from apps.accounts.tests.helpers import manager_user
 from django.test import TestCase
 from django.urls import reverse
 from openpyxl import Workbook
@@ -21,7 +22,7 @@ from ..views import add_save_error
 
 class VoltageImportTests(TestCase):
     def setUp(self):
-        self.client.force_login(get_user_model().objects.create_user(username="task-manager", is_staff=True))
+        self.client.force_login(manager_user("task-manager"))
         self.url = reverse("ICmanage:ic-import", args=["rx"])
 
     def upload(self, voltage="", with_column=True, filename="Rx_Test_3.8V.csv"):
@@ -272,7 +273,7 @@ class VoltageImportTests(TestCase):
 
 class CurveWorkbenchTests(TestCase):
     def setUp(self):
-        self.client.force_login(get_user_model().objects.create_user(username="curve-manager", is_staff=True))
+        self.client.force_login(manager_user("curve-manager"))
         self.item = ICSetting.objects.create(kind="rx", name="曲線測試", model_number="CURVE", voltage=3.8,
                                              axis="ma", points=[[0, 0], [100, 85.1234], [200, 90]])
 

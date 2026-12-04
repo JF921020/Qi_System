@@ -1,7 +1,9 @@
                 <div id="view-history" class="view-content"
-                    data-can-manage="{% if user.is_active and user.is_staff %}1{% else %}0{% endif %}"
-                    data-can-view-images="{% if user.is_authenticated and user.is_active %}1{% else %}0{% endif %}"
-                    data-api-url="{% if history_form %}{% url 'history:record-create' %}{% endif %}">
+                    data-can-manage="{% if can_manage_history %}1{% else %}0{% endif %}"
+                    data-user-id="{{ user.platform_user.public_id|default:'' }}"
+                    data-user-name="{{ user.platform_user.username|default:'' }}"
+                    data-api-url="{% if history_form %}{% url 'history:record-create' %}{% endif %}"
+                    data-export-url="{% url 'history:export' %}">
 
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
                         <div style="display:flex; align-items:center; gap:10px;">
@@ -10,6 +12,7 @@
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button type="button" id="histViewTableBtn" class="hist-view-btn active" onclick="switchHistView('table')">📄 表格檢視</button>
                             <button type="button" id="histViewCardBtn" class="hist-view-btn" onclick="switchHistView('card')">🗂 卡片檢視</button>
+                            <button type="button" id="histExportBtn" class="hist-view-btn" onclick="exportHistory()" title="匯出目前篩選結果為 Excel">⬇ 匯出 Excel</button>
                         </div>
                     </div>
 
@@ -44,12 +47,13 @@
                                 <th scope="colgroup" colspan="4" class="hist-group">IC</th>
                                 <th scope="colgroup" colspan="5" class="hist-group">電池 / 充電</th>
                                 <th scope="colgroup" colspan="7" class="hist-group">線圈</th>
-                                <th scope="col" rowspan="2" class="hist-measurer group-start">量測人員 ID</th>
+                                <th scope="colgroup" colspan="2" class="hist-group">量測人員</th>
                             </tr>
                             <tr>
                                 <th scope="col">Rx IC</th><th scope="col">Charger IC</th><th scope="col" class="num">Rx 效率<small>%</small></th><th scope="col" class="num">Charger 效率<small>%</small></th>
                                 <th scope="col" class="num group-start">容量<small>mAh</small></th><th scope="col" class="num">電壓<small>V</small></th><th scope="col" class="num">C-rate</th><th scope="col" class="num">電流<small>A</small></th><th scope="col">充電時數</th>
                                 <th scope="col" class="group-start">Type</th><th scope="col">隔磁片</th><th scope="col">尺寸</th><th scope="col" class="num">Ls<small>μH</small></th><th scope="col" class="num">Q 值</th><th scope="col" class="num">DCR<small>mΩ</small></th><th scope="col" class="num">線圈效率<small>%</small></th>
+                                <th scope="col" class="group-start hist-measurer-name">名稱</th><th scope="col" class="hist-measurer">ID</th>
                             </tr>
                         </thead>
                         <tbody id="histTableBody"></tbody>

@@ -44,7 +44,9 @@ class PublicIdMigrationTests(TransactionTestCase):
             with patch.object(migration, "generate_public_id", side_effect=[
                 "26102013A7k2", "26102013Z9b1", "26102013Q3c2",
             ]) as generate:
-                executor.migrate(latest)
+                # Stop before 0004 so the 0003-era model (with role) still matches the table.
+                executor.migrate([("accounts", "0003_replace_legacy_public_ids")]
+                                 + [node for node in latest if node[0] != "accounts"])
             self.assertEqual(generate.call_count, 3)
             for account, expected in zip(rows, ("26102013Z9b1", "26102013Q3c2", "26102013A7k2")):
                 updated = Account.objects.get(pk=account.pk)
@@ -53,7 +55,9 @@ class PublicIdMigrationTests(TransactionTestCase):
                 self.assertEqual(updated.username, account.username)
             item = ICSetting.objects.get(pk=item.pk)
             self.assertEqual(item.updated_by_id, "26102013Z9b1")
-            self.assertEqual(item.updated_by.pk, rows[0].pk)
+            # Only the id column: the current model has fields added after 0003 (e.g. ad_username in 0005).
+            self.assertEqual(ICSetting.objects.filter(pk=item.pk).values_list("updated_by__id", flat=True).get(),
+                             rows[0].pk)
             self.assertIsNone(ICSetting.objects.get(pk=unowned.pk).updated_by_id)
             with connection.schema_editor() as editor, patch.object(migration, "generate_public_id") as generate:
                 migration.replace_legacy_public_ids(old_apps, editor)
@@ -99,3 +103,34 @@ class PublicIdMigrationTests(TransactionTestCase):
             self.assertEqual(account.public_id[:8], account.created_at.astimezone(ZoneInfo("Asia/Taipei")).strftime("%y%m%d%H"))
             identifiers.add(account.public_id)
         self.assertEqual(len(identifiers), len(originals))
+
+
+class RemoveViewerRoleMigrationTests(TransactionTestCase):
+    def test_former_viewers_are_deactivated_and_admins_kept(self):
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        old_target = [("accounts", "0003_replace_legacy_public_ids")]
+        try:
+            executor.migrate(old_target)
+            old_apps = executor.loader.project_state(old_target).apps
+            User = old_apps.get_model("auth", "User")
+            Account = old_apps.get_model("accounts", "PlatformUser")
+            ids = {}
+            for number, role in enumerate(("admin", "viewer"), start=1):
+                auth = User.objects.create(username=f"google_{role}", is_staff=role == "admin")
+                ids[role] = Account.objects.create(
+                    username=role, email=f"{role}@example.com", google_sub=str(number),
+                    auth_user_id=auth.pk, public_id=f"2610201{number}ABCD", role=role,
+                ).pk
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(latest)
+
+        new_apps = executor.loader.project_state(latest).apps
+        Account = new_apps.get_model("accounts", "PlatformUser")
+        admin, viewer = Account.objects.get(pk=ids["admin"]), Account.objects.get(pk=ids["viewer"])
+        self.assertTrue(admin.is_active)
+        self.assertFalse(viewer.is_active)
+        auth = new_apps.get_model("auth", "User").objects.get(pk=viewer.auth_user_id)
+        self.assertFalse(auth.is_active or auth.is_staff)
+        self.assertNotIn("role", {field.name for field in Account._meta.get_fields()})

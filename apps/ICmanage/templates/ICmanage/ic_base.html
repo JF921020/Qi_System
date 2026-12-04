@@ -14,7 +14,8 @@
 <aside class="nav-sidebar">
     <div class="nav-brand">⚡ Qi無線充電預測工具_TWS (相容定位功能)</div>
     <nav class="nav-menu" aria-label="IC 管理導覽">
-        <a class="nav-item" href="{% url 'main:index' %}">⚡ 返回效能計算</a>
+        {% if is_top_admin %}<a class="nav-item{% if request.resolver_match.view_name == 'accounts:permissions' %} active{% endif %}" href="{% url 'accounts:permissions' %}">👥 使用者權限管理</a>
+        {% else %}<a class="nav-item" href="{% url 'main:index' %}">⚡ 返回效能計算</a>{% endif %}
         {% if request.resolver_match.namespace == 'ICmanage' %}
         <a class="nav-item{% if kind == 'rx' %} active{% endif %}" href="{% url 'ICmanage:ic-list' 'rx' %}"{% if kind == 'rx' %} aria-current="page"{% endif %}>🔌 RX IC</a>
         <a class="nav-item{% if kind == 'charger' %} active{% endif %}" href="{% url 'ICmanage:ic-list' 'charger' %}"{% if kind == 'charger' %} aria-current="page"{% endif %}>🔋 Charger IC</a>

@@ -1,0 +1,27 @@
+{% extends 'ICmanage/ic_base.html' %}
+{% block page_title %}使用者權限管理{% endblock %}
+{% block breadcrumb %}使用者權限管理{% endblock %}
+{% block content %}
+<div class="heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>使用者權限管理</h1>
+<p>以 AD 帳號登入過的人都會列在這裡，預設為一般使用者（無管理權限）。勾選後按「儲存」即生效，使用者下一次操作就會套用。</p></div></div>
+<dl class="hint">{% for field, label, description in permissions %}<dt>{{ label }}</dt><dd>{{ description }}</dd>{% endfor %}<dt>啟用</dt><dd>取消勾選即停用帳號，該使用者將無法登入。</dd></dl>
+<form class="search" role="search" method="get">
+    <label for="account-query">搜尋使用者</label><input id="account-query" type="search" name="q" value="{{ query }}" maxlength="150" placeholder="使用者名稱、AD 帳號或平台 ID"><button type="submit">搜尋</button>
+</form>
+<div class="table-wrap"><table id="permission-table">
+<thead><tr><th scope="col">使用者 / AD 帳號</th><th scope="col">最後登入</th><th scope="col">啟用</th>{% for field, label, description in permissions %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col">操作</th></tr></thead>
+<tbody>{% for account in accounts %}<tr>
+    <td><strong>{{ account.username }}</strong><small>{{ account.ad_username|default:"—" }}</small></td>
+    <td>{% if account.last_login_at %}<time datetime="{{ account.last_login_at|date:'c' }}">{{ account.last_login_at|date:'Y-m-d H:i' }}</time>{% else %}—{% endif %}</td>
+    {% if account.auth_user.is_superuser %}
+    <td colspan="{{ permissions|length|add:2 }}">最高管理員（由伺服器設定 PLATFORM_SUPERUSER_AD_USERS 指定，僅能管理權限）</td>
+    {% else %}
+    {% with form_id="perm-"|add:account.public_id %}
+    <td><input form="{{ form_id }}" type="checkbox" name="is_active" aria-label="啟用 {{ account.username }}" {% if account.is_active %}checked{% endif %}></td>
+    {% for field, label, checked in account.flags %}<td><input form="{{ form_id }}" type="checkbox" name="{{ field }}" aria-label="{{ label }}：{{ account.username }}" {% if checked %}checked{% endif %}></td>{% endfor %}
+    <td><form id="{{ form_id }}" method="post">{% csrf_token %}<input type="hidden" name="account" value="{{ account.pk }}"><button type="submit">儲存</button></form></td>
+    {% endwith %}
+    {% endif %}
+</tr>{% empty %}<tr><td colspan="{{ permissions|length|add:4 }}">{% if query %}找不到符合「{{ query }}」的使用者。{% else %}尚無使用者，有人以 AD 帳號登入後就會出現在這裡。{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

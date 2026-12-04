@@ -1,0 +1,24 @@
+{
+  "request_id": "example-BHC2505",
+  "coil_model": "BHC2505",
+  "inputs": {
+    "rxACR": 221.79444894976066,
+    "gapInput": 1.35,
+    "turns": 16.0,
+    "coilT": 1.0,
+    "coilX": 31.975224872846784,
+    "freq": 100.0,
+    "rxL": 17.906874182103138,
+    "coilY": 25.84428801903115,
+    "k_used": 0.75,
+    "QTx": 21.35,
+    "coilX1": 22.0,
+    "shieldX": 58.33529913575582,
+    "edgeWrap": 1.0,
+    "wireD": 0.08038576063672777,
+    "coilR": 10.0,
+    "coilY1": 16.0,
+    "shieldY": 32.214692421440105,
+    "strands": 23.0
+  }
+}

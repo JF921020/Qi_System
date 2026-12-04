@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from ..identifiers import generate_public_id
 from ..models import PlatformUser
-from .helpers import GOOGLE_SETTINGS, claims, google_login
+from .helpers import AD_SETTINGS, ad_login
 
 
 class IdentifierTests(SimpleTestCase):
@@ -21,13 +21,13 @@ class IdentifierTests(SimpleTestCase):
         self.assertRegex(generate_public_id(verified), r"^27010100[A-Za-z0-9]{4}$")
 
 
-@override_settings(**GOOGLE_SETTINGS)
+@override_settings(**AD_SETTINGS)
 class IdentifierCollisionTests(TestCase):
     def test_database_collision_retries_after_savepoint_rollback(self):
-        google_login(self.client, claims())
+        ad_login(self.client, "alice")
         first = PlatformUser.objects.get()
-        auth = type(first.auth_user).objects.create_user(username="google_2")
-        second = PlatformUser(username="bob", email="bob@example.com", google_sub="2", auth_user=auth)
+        auth = type(first.auth_user).objects.create_user(username="ad_bob")
+        second = PlatformUser(username="bob", ad_username="bob", auth_user=auth)
         # Simulate an ID being claimed between the pre-check and INSERT.
         with patch("apps.accounts.models.generate_public_id", side_effect=[first.public_id, "26102013Z9b1"]), \
                 patch.object(QuerySet, "exists", side_effect=[False, True, False]):
@@ -39,20 +39,20 @@ class IdentifierCollisionTests(TestCase):
     def test_collision_retries_and_uses_verified_login_time(self):
         verified = datetime(2026, 10, 20, 5, tzinfo=timezone.utc)
         with patch("apps.accounts.services.timezone.now", return_value=verified):
-            google_login(self.client, claims())
+            ad_login(self.client, "alice")
         first = PlatformUser.objects.get()
         self.assertTrue(first.public_id.startswith("26102013"))
         with patch("apps.accounts.models.generate_public_id", side_effect=[first.public_id.swapcase(), "26102013Z9b1"]) as generate:
-            google_login(self.client, claims("bob@example.com", "2"))
+            ad_login(self.client, "bob")
         self.assertEqual(generate.call_count, 2)
         self.assertEqual(PlatformUser.objects.get(username="bob").public_id, "26102013Z9b1")
 
     def test_exhaustion_rolls_back_new_account(self):
-        google_login(self.client, claims())
+        ad_login(self.client, "alice")
         first = PlatformUser.objects.get()
         with patch("apps.accounts.models.generate_public_id", return_value=first.public_id) as generate, \
                 self.assertRaises(IntegrityError):
-            google_login(self.client, claims("bob@example.com", "2"))
+            ad_login(self.client, "bob")
         self.assertEqual(generate.call_count, 10)
         self.assertEqual(PlatformUser.objects.count(), 1)
-        self.assertFalse(type(first.auth_user).objects.filter(email="bob@example.com").exists())
+        self.assertFalse(type(first.auth_user).objects.filter(username="ad_bob").exists())

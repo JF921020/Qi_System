@@ -1,23 +1,38 @@
-"""Test helpers that drive the Google sign-in flow without contacting Google."""
+"""Test helpers for AD sign-in and the permission model."""
 
-from unittest.mock import patch
-from urllib.parse import parse_qs, urlsplit
+from unittest.mock import Mock, patch
 
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.urls import reverse
 
-GOOGLE_SETTINGS = {"GOOGLE_OAUTH_CLIENT_ID": "test-client.apps.googleusercontent.com",
-                   "GOOGLE_OAUTH_CLIENT_SECRET": "test-secret"}
+AD_SETTINGS = {"AD_AUTH_URL": "https://ad.example.test/api/auth", "AD_AUTH_API_USER": "merry",
+               "AD_AUTH_API_PASSWORD": "api-secret", "AD_AUTH_TIMEOUT": 10, "AD_AUTH_VERIFY": True,
+               "PLATFORM_SUPERUSER_AD_USERS": [], "AD_LOGIN_MAX_FAILURES": 5}
 
 
-def claims(email="alice@example.com", sub="1001", **extra):
-    return {"sub": sub, "email": email, "email_verified": True, **extra}
+def ad_login(client, username="a123", next_url=None, path=None):
+    """Sign in through the AD form with the AD service mocked to accept the password."""
+    cache.clear()  # failed sign-ins in other tests share the client IP and could trip the lockout
+    response = Mock(status_code=200, ok=True)
+    response.json.return_value = {"success": True}
+    data = {"username": username, "password": "pw", **({"next": next_url} if next_url is not None else {})}
+    with patch("requests.post", return_value=response):
+        return client.post(path or reverse("accounts:ad-login"), data)
 
 
-def google_login(client, verified_claims, next_url=None, start_path=None, callback_path=None):
-    """Run start -> callback with fetch_claims mocked; returns (start_response, callback_response, mock)."""
-    start = client.get(start_path or reverse("accounts:google-start"), {"next": next_url} if next_url else {})
-    query = parse_qs(urlsplit(start["Location"]).query)
-    with patch("apps.accounts.google.fetch_claims", return_value=verified_claims) as fetch:
-        callback = client.get(callback_path or reverse("accounts:google-callback"),
-                              {"state": query["state"][0], "code": "auth-code"})
-    return start, callback, fetch
+def platform_user(username, *, top_admin=False, is_active=True, password=None, **permissions):
+    """An AD platform account (as after sign-in); returns its internal Django user for force_login."""
+    from apps.accounts.models import PlatformUser
+
+    auth = get_user_model().objects.create_user(username=f"ad_{username}", password=password,
+                                                is_superuser=top_admin)
+    PlatformUser.objects.create(ad_username=username, username=username, auth_user=auth, is_active=is_active,
+                                **permissions)
+    auth.refresh_from_db()
+    return auth
+
+
+def manager_user(username, password=None):
+    """An ordinary user granted every feature permission (what used to be a "manager")."""
+    return platform_user(username, password=password, can_manage_ic=True, can_manage_history=True)

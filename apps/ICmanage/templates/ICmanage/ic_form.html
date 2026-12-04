@@ -3,7 +3,7 @@
 {% block content %}
 <p class="eyebrow">{{ title }} / NAMED SETTINGS</p>
 <h1>編輯 {{ title }} 設定</h1>
-<p>以名稱保存型號與效率設定；儲存後會加入效能計算的型號選單。</p>
+<p>設定名稱依 IC 型號與工作電壓自動產生，不可手動修改；儲存後會加入效能計算的型號選單。</p>
 <form class="editor" method="post">
     {% csrf_token %}
     {{ form.non_field_errors }}
@@ -14,4 +14,5 @@
     <div class="actions"><button type="submit">儲存設定</button><a href="{% url 'ICmanage:ic-list' kind %}">取消</a></div>
 </form>
 <script src="{% static 'ICmanage/curve-workbench.js' %}?v=20261011-8" defer></script>
+<script src="{% static 'ICmanage/ic-form.js' %}?v=20261119-1" defer></script>
 {% endblock %}

@@ -5,6 +5,6 @@ from . import views
 app_name = "accounts"
 
 urlpatterns = [
-    path("google/start/", views.google_start, name="google-start"),
-    path("google/callback/", views.google_callback, name="google-callback"),
+    path("ad/login/", views.ad_login, name="ad-login"),
+    path("permissions/", views.permissions_view, name="permissions"),
 ]

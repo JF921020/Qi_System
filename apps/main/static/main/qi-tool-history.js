@@ -9,21 +9,41 @@ function histCell(value, cls) {
 }
 
 function getCoilImgs(item) { return item?.images || []; }
+function getCoilFiles(item) { return item?.files || []; }
+function formatFileSize(bytes) {
+    if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+}
+function fileIcon(name) {
+    const ext = String(name).split('.').pop().toLowerCase();
+    return ext === 'pdf' ? '📕' : ext.startsWith('doc') ? '📘' : ext.startsWith('xls') ? '📗' : ext.startsWith('ppt') ? '📙' : '📄';
+}
+// PDF／Word 等文件不提供預覽，只提供下載（伺服器回應 Content-Disposition: attachment）。
+function coilFileLinks(item) {
+    const files = getCoilFiles(item);
+    if (files.length === 0) return '';
+    return `<div class="hcoil-files">${files.map(f => `
+        <a class="hcoil-file" href="${escHtml(f.url)}" download="${escHtml(f.name)}" title="下載 ${escHtml(f.name)}">
+            <span class="hcoil-file-icon" aria-hidden="true">${fileIcon(f.name)}</span>
+            <span class="hcoil-file-name">${escHtml(f.name)}</span>
+            <span class="hcoil-file-size">${formatFileSize(f.size)}</span>
+            <span class="hcoil-file-dl">⬇ 下載</span>
+        </a>`).join('')}</div>`;
+}
 
 function renderCoilGallery(item) {
     const gal = document.getElementById('hcoilGallery_' + item.id);
     if (!gal) return;
     const imgs = getCoilImgs(item);
+    const files = coilFileLinks(item);
     if (imgs.length === 0) {
-        gal.innerHTML = HIST_CAN_VIEW_IMAGES || !item.imageCount
-            ? `<div class="hcoil-thumbwrap"><img class="hcoil-thumb" src="${COIL_PLACEHOLDER_SVG}" alt="尚未上傳"></div>`
-            : `<div class="hcoil-thumbwrap"><img class="hcoil-thumb" src="${COIL_LOGIN_PLACEHOLDER_SVG}" alt="登入後可檢視 Coil 圖面" title="登入後可檢視 Coil 圖面"></div>`;
+        gal.innerHTML = files || `<div class="hcoil-thumbwrap"><img class="hcoil-thumb" src="${COIL_PLACEHOLDER_SVG}" alt="尚未上傳"></div>`;
         return;
     }
     gal.innerHTML = imgs.map((src, i) => `
         <div class="hcoil-thumbwrap">
             <img class="hcoil-thumb" loading="lazy" src="${escHtml(src)}" onclick="openCoilLightbox(${item.id}, ${i})" alt="${escHtml(item.model)} Coil圖面 ${i + 1}">
-        </div>`).join('');
+        </div>`).join('') + files;
 }
 
 let coilLightboxState = { model: null, imgs: [], idx: 0 };
@@ -73,12 +93,12 @@ function renderHistTable(list) {
     if (!tbody) return;
     const arr = list || HISTORY_DB;
     if (arr.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="18" class="hist-empty">${HISTORY_DB.length ? '沒有符合篩選條件的機型。' : '尚無歷史數據' + (HIST_CAN_MANAGE ? '，計算後可按左側「💾 紀錄到歷史數據」新增。' : '。')}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="19" class="hist-empty">${HISTORY_DB.length ? '沒有符合篩選條件的機型。' : (HIST_CAN_MANAGE ? '尚無歷史數據，計算後可按左側「💾 紀錄到歷史數據」新增。' : '歷史數據只有量測者本人可以檢視，請先登入。')}</td></tr>`;
     } else tbody.innerHTML = arr.map(item => {
         const eff = getHistRxEff(item), chEff = getHistChEff(item);
         return `
         <tr>
-            <th scope="row" class="hist-model">${escHtml(item.model)}${item.group ? `<small>${escHtml(item.group)}</small>` : ''}</th>
+            <th scope="row" class="hist-model">${escHtml(item.model)}</th>
             ${histCell(item.rxName)}${histCell(item.chName)}
             ${histCell(eff === null ? null : formatEfficiency(eff), 'num hist-eff')}
             ${histCell(chEff === null ? null : formatEfficiency(chEff), 'num hist-eff')}
@@ -87,7 +107,7 @@ function renderHistTable(list) {
             ${histCell(item.coilType, 'group-start')}${histCell(item.shield)}${histCell(item.size)}
             ${histCell(item.ls, 'num')}${histCell(item.q, 'num')}${histCell(item.dcr, 'num')}
             ${histCell(item.coilEff == null ? null : formatEfficiency(item.coilEff), 'num hist-eff')}
-            ${histCell(item.measuredBy, 'group-start hist-measurer')}
+            ${histCell(item.measuredByName, 'group-start')}${histCell(item.measuredBy, 'hist-measurer')}
         </tr>`;
     }).join('');
     if (!list) { const c = document.getElementById('histFilterCount'); if (c) c.innerText = ''; }
@@ -123,19 +143,21 @@ function getRxBaseName(name) {
     return name.split('-')[0];
 }
 
-function applyHistFilters() {
-    const coilType = document.getElementById('filterCoilType').value;
-    const shield = document.getElementById('filterShield').value;
-    const rxIc = document.getElementById('filterRxIc').value;
-    const size = document.getElementById('filterSize').value;
-
-    const filtered = HISTORY_DB.filter(item => {
+function getHistFiltered() {
+    const value = id => document.getElementById(id)?.value || '';
+    const coilType = value('filterCoilType'), shield = value('filterShield');
+    const rxIc = value('filterRxIc'), size = value('filterSize');
+    return HISTORY_DB.filter(item => {
         if (coilType && item.coilType !== coilType) return false;
         if (shield && item.shield !== shield) return false;
         if (size && item.size !== size) return false;
         if (rxIc && getRxBaseName(item.rxName) !== rxIc) return false;
         return true;
     });
+}
+
+function applyHistFilters() {
+    const filtered = getHistFiltered();
 
     const countEl = document.getElementById('histFilterCount');
     if (countEl) countEl.innerText = `符合條件：${filtered.length} / ${HISTORY_DB.length} 筆`;
@@ -191,7 +213,7 @@ function renderHistCards(list) {
         return `
         <div class="hcard">
             <div class="hcard-header">
-                <div class="hcard-header-title">${escHtml(item.model)}${item.group ? '<span style="font-weight:400; font-size:0.75em; color:#94a3b8; margin-left:8px;">' + escHtml(item.group) + '</span>' : ''}</div>
+                <div class="hcard-header-title">${escHtml(item.model)}</div>
             </div>
             <div class="hcard-quad">
                 <div class="hquad hquad-1">
@@ -226,25 +248,71 @@ function renderHistCards(list) {
             <div class="hcoil-imgrow">
                 <div style="width:100%;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                        <div class="hfield-label">📷 Coil圖面（點縮圖可放大並左右切換）${item.imageCount ? `<span class="hist-data-tag confirmed">${item.imageCount} 張</span>` : ''}</div>
-                        ${HIST_CAN_MANAGE ? `<button type="button" class="hist-view-btn" onclick="openHistoryEdit(${item.id})">✎ 編輯資料／圖片</button>` : ''}
+                        <div class="hfield-label">📷 Coil圖面／文件（點縮圖可放大並左右切換；文件僅供下載）${item.imageCount ? `<span class="hist-data-tag confirmed">${item.imageCount} 張</span>` : ''}${getCoilFiles(item).length ? `<span class="hist-data-tag confirmed">${getCoilFiles(item).length} 份文件</span>` : ''}</div>
+                        ${canEditHistory(item) ? `<button type="button" class="hist-view-btn" onclick="openHistoryEdit(${item.id})">✎ 編輯資料／圖片</button>` : ''}
                     </div>
                     <div id="hcoilGallery_${item.id}" class="hcoil-gallery"></div>
                 </div>
             </div>
-            ${item.notes ? `<div class="hcoil-imgrow"><div class="hfield-label">備註</div><div class="hfield-value" style="white-space:pre-wrap;">${escHtml(item.notes)}</div></div>` : ''}
             <div class="hsummary-bar">
                 <div class="hsummary-item"><div class="hs-label">充電時數要求</div><div class="hs-val">${escHtml(item.chargeTime || '—')}</div></div>
                 <div class="hsummary-item"><div class="hs-label">線圈效率</div><div class="hs-val">${item.coilEff == null ? '—' : formatEfficiency(item.coilEff) + '%'}</div></div>
                 <div class="hsummary-item"><div class="hs-label">Rx IC效率</div><div class="hs-val" style="color:${rxEffColor === '#15803d' ? '#4ade80' : '#fbbf24'};">${rxEffVal}</div></div>
                 <div class="hsummary-item"><div class="hs-label">Charger IC效率</div><div class="hs-val" style="color:${chEffColor === '#15803d' ? '#4ade80' : '#fbbf24'};">${chEffVal}</div></div>
-                ${item.measuredBy ? `<div class="hsummary-item"><div class="hs-label">量測人員 ID</div><div class="hs-val">${escHtml(item.measuredBy)}</div></div>` : ''}
+                <div class="hsummary-item"><div class="hs-label">量測人員</div><div class="hs-val">${escHtml(item.measuredByName || '—')}</div></div>
+                <div class="hsummary-item"><div class="hs-label">量測人員 ID</div><div class="hs-val hs-measurer-id">${escHtml(item.measuredBy || '—')}</div></div>
             </div>
         </div>`;
     }).join('');
 
-    if (arr.length === 0) box.innerHTML = `<p style="color:#64748b; text-align:center;">${HISTORY_DB.length ? '沒有符合篩選條件的機型。' : '尚無歷史數據。'}</p>`;
+    if (arr.length === 0) box.innerHTML = `<p style="color:#64748b; text-align:center;">${HISTORY_DB.length ? '沒有符合篩選條件的機型。' : (HIST_CAN_MANAGE ? '尚無歷史數據。' : '歷史數據只有量測者本人可以檢視，請先登入。')}</p>`;
     // 卡片HTML注入DOM後，逐一機型填入Coil圖庫縮圖
     arr.forEach(renderCoilGallery);
 }
 
+
+// ─── 匯出 Excel ───
+// 匯出目前篩選結果（依畫面順序）。Rx / Charger IC 效率由前端依曲線查表，與畫面顯示相同；其餘數值由伺服器自資料庫讀取。
+function histExportFilename(response) {
+    const header = response.headers.get('Content-Disposition') || '';
+    const encoded = header.match(/filename\*=utf-8''([^;]+)/i);
+    if (encoded) { try { return decodeURIComponent(encoded[1]); } catch (e) { /* 使用預設檔名 */ } }
+    const plain = header.match(/filename="?([^";]+)"?/i);
+    return plain ? plain[1] : '歷史數據.xlsx';
+}
+
+async function exportHistory() {
+    const url = HIST_VIEW?.dataset?.exportUrl;
+    const list = getHistFiltered();
+    if (!url) return;
+    if (list.length === 0) { showHistNotice(HISTORY_DB.length ? '沒有符合篩選條件的機型可匯出。' : '尚無歷史數據可匯出。', true); return; }
+    const rows = list.map(item => {
+        const rxEff = getHistRxEff(item), chEff = getHistChEff(item);
+        return { id: item.id, rxEff: Number.isFinite(rxEff) ? rxEff : null, chEff: Number.isFinite(chEff) ? chEff : null };
+    });
+    const btn = document.getElementById('histExportBtn');
+    if (btn) { btn.disabled = true; btn.innerText = '⏳ 匯出中…'; }
+    try {
+        const body = new FormData();
+        body.set('rows', JSON.stringify(rows));
+        body.set('csrfmiddlewaretoken', histCsrfToken());
+        const response = await fetch(url, { method: 'POST', body, credentials: 'same-origin', headers: { 'X-CSRFToken': histCsrfToken() } });
+        if (!response.ok) {
+            const text = response.headers.get('Content-Type')?.startsWith('text/plain') ? await response.text() : '';
+            throw new Error(text || `伺服器回應 ${response.status}`);
+        }
+        const blob = await response.blob();
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = histExportFilename(response);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        showHistNotice(`已匯出 ${rows.length} 筆機型。`);
+    } catch (error) {
+        showHistNotice('匯出失敗：' + error.message, true);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerText = '⬇ 匯出 Excel'; }
+    }
+}

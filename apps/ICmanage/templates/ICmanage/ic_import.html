@@ -3,7 +3,7 @@
 {% block content %}
 <p class="eyebrow">{{ title }} / IMPORT</p>
 <h1>匯入 {{ title }} 效率資料</h1>
-<p>CSV 自動使用檔名（不含副檔名），不需輸入名稱；XLSX 選檔後請選擇要匯入的工作表，以工作表名稱取得型號。設定名稱自動使用「型號_電壓」，例如 MP2733_5V。</p>
+<p>CSV 自動使用檔名（不含副檔名），不需輸入名稱；XLSX 選檔後請選擇要匯入的工作表，以工作表名稱取得型號。設定名稱預設為「型號_電壓」，例如 MP2733_5V；按「下一步」後會先列出即將建立的設定，可在確認畫面修改型號（設定名稱會隨型號自動更新，不可直接修改），確認後才會儲存。</p>
 <form id="ic-import-form" class="editor" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {{ form.non_field_errors }}
@@ -12,9 +12,19 @@
     <p id="import-status" class="hint" role="status" aria-live="polite"></p>
     <noscript><p class="hint">XLSX 工作表選擇需要啟用 JavaScript；CSV 可直接匯入。</p></noscript>
     <p class="hint">最多 5 MB、10000 列。空白效率略過、0% 保留；公式請先轉為數值。若有錯誤，本次不會新增設定，修正後請重新選擇檔案。</p>
-    <div class="actions"><button type="submit">匯入並儲存</button><a href="{% url 'ICmanage:ic-list' kind %}">取消</a></div>
+    <section id="import-confirm" class="import-confirm" hidden aria-labelledby="import-confirm-title">
+        <h2 id="import-confirm-title">第二步：確認規格名稱</h2>
+        <p class="hint">以下為即將建立的設定，尚未寫入資料庫。設定名稱固定為「型號_電壓」，不可修改；修改 IC 型號會重新檢查是否與既有資料重複，設定名稱會跟著更新。</p>
+        <div class="field"><label for="confirm-model">IC 型號</label><input id="confirm-model" maxlength="120" autocomplete="off"><small id="confirm-detected"></small></div>
+        <div class="table-wrap"><table class="confirm-table">
+            <thead><tr><th scope="col">電壓</th><th scope="col">設定名稱</th><th scope="col">資料點</th><th scope="col">X 範圍</th><th scope="col">效率範圍</th></tr></thead>
+            <tbody id="confirm-rows"></tbody>
+        </table></div>
+        <p id="confirm-summary" class="hint"></p>
+    </section>
+    <div class="actions"><button type="submit" id="import-submit">下一步：確認名稱</button><button type="button" id="import-back" class="secondary-button" hidden>返回修改檔案</button><a href="{% url 'ICmanage:ic-list' kind %}">取消</a></div>
 </form>
-<script src="{% static 'ICmanage/ic-import.js' %}?v=20261005-1" defer></script>
+<script src="{% static 'ICmanage/ic-import.js' %}?v=20261118-1" defer></script>
 <details open><summary>支援格式與單位</summary>
 <p>CSV 使用 UTF-8 編碼，第一列為欄位名稱。例如：</p>
 <p>型號自動移除 Charger／cherger／Rx 前綴及數值電壓後綴（如 _3.8V、_5V、_12V），例如 Charger_MP2733.csv 在 3.8V 匯入後為 MP2733_3.8V。完整檔名或工作表名稱會保留在來源。</p>
@@ -26,7 +36,7 @@
 <p>電流欄可用 current_ma、current_a、Iout (mA)、Iout (A)；功率欄可用 power_w、Pout (W)。效率欄可用 efficiency_percent（0–100）或 efficiency_fraction（0–1），亦支援 Excel 的「效率（小數）」、「效率 (%)」、「效率(%)」。</p>
 <p>Excel 表頭需位於前 10 列。電壓優先使用 VBAT (V)、VBAT 或 vbat_v；沒有 VBAT 欄時使用 voltage_v、工作電壓 (V) 或 VIN (V)。同時存在 VIN 與 VBAT 時以 VBAT 為主，不會逐列退回 VIN。無電壓欄時必須自行設定電壓。</p>
 <p>同一份 CSV／選取的 Excel 工作表包含多個電壓時，自動分別建立設定，例如 MP2733_3.8V、MP2733_4.2V；手動電壓不會篩除檔案內的電壓。同類別、同型號（不分大小寫）、同電壓已存在時，該組不會匯入，既有資料保持不變；其他新電壓照常新增，完成後以紅字列出拒絕的重複電壓。若全部電壓都已存在（含手動輸入電壓），留在匯入頁顯示紅字，不寫入任何資料。每組至少需 3 個有效點，檔案資料仍須通過驗證；任一組資料錯誤或新設定名稱衝突時，整批都不新增。效率全空白的電壓組會略過並提示。</p>
-<p>mA 資料會以 mA 軸保存，計算時自動換算。資料會依電流／功率排序，重複 X 值會拒絕匯入。曲線支援最多 10000 點；所有有效資料點均完整保存，不合併或簡化共線點。檔案總列數上限包含表頭及說明列。表頭說明會加入來源。</p>
+<p>mA 資料會以 mA 軸保存，計算時自動換算。資料會依電流／功率排序，重複 X 值會拒絕匯入。曲線支援最多 10000 點；所有有效資料點均完整保存，不合併或簡化共線點。檔案總列數上限包含表頭及說明列；表頭前的說明列不會匯入。</p>
 <p>請確認量測邊界：Tx→Rx 系統效率不能直接視為純 Rx IC 效率。理論估算與實測請分開命名；電壓只保存為條件說明，計算頁需自行選擇適合的設定。</p>
 </details>
 {% endblock %}

@@ -1,0 +1,118 @@
+{
+  "coil_model": "ACP367",
+  "version": "synthetic-delta-v1",
+  "features": [
+    "coilX",
+    "coilY",
+    "coilX1",
+    "coilY1",
+    "coilR",
+    "wireD",
+    "strands",
+    "turns",
+    "shieldX",
+    "shieldY",
+    "edgeWrap",
+    "gapInput",
+    "rxL",
+    "rxACR",
+    "Qrx",
+    "k_used",
+    "QTx",
+    "freq",
+    "coil_area",
+    "aspect_ratio",
+    "LQK_sim"
+  ],
+  "offset": -0.2914659443503727,
+  "profile_sha256": "38bd574378c510f065d5dfbf233e778f7830f4d7fad7b6496b4ce11cc40a747a",
+  "data_sha256": "6cff69aeaa65bf9461dd3fb04c65a466189f5b1bf76da68f1402ed7421e2de2f",
+  "model_sha256": "6d2e71c8d28abac9289c41e2f48c71407e930792a32df3382150c1040caf4adb",
+  "limits": {
+    "coilX": [
+      27.707765047410387,
+      28.696454555024513
+    ],
+    "coilY": [
+      24.35,
+      24.35
+    ],
+    "coilX1": [
+      17.531213186264445,
+      18.11977396994755
+    ],
+    "coilY1": [
+      13.97,
+      13.97
+    ],
+    "coilR": [
+      3.85,
+      3.85
+    ],
+    "wireD": [
+      0.3,
+      0.3
+    ],
+    "strands": [
+      1.0,
+      1.0
+    ],
+    "turns": [
+      16.0,
+      16.0
+    ],
+    "shieldX": [
+      34.10006047759741,
+      34.499996237952516
+    ],
+    "shieldY": [
+      27.64,
+      27.64
+    ],
+    "edgeWrap": [
+      0.2,
+      0.2
+    ],
+    "gapInput": [
+      2.0,
+      2.0
+    ],
+    "rxL": [
+      15.259024617069944,
+      15.726529063599239
+    ],
+    "rxACR": [
+      439.71052371401885,
+      459.98694867736316
+    ],
+    "Qrx": [
+      21.23568087840941,
+      22.17669687547605
+    ],
+    "k_used": [
+      0.75,
+      0.75
+    ],
+    "QTx": [
+      21.35,
+      21.35
+    ],
+    "freq": [
+      100.0,
+      100.0
+    ],
+    "coil_area": [
+      674.6840789044429,
+      698.758668414847
+    ],
+    "aspect_ratio": [
+      1.1378958951708578,
+      1.1784991603706165
+    ],
+    "LQK_sim": [
+      255.02725504914804,
+      266.3282690389202
+    ]
+  },
+  "data_kind": "synthetic_not_measured"
+}

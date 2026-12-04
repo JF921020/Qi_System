@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
 from apps.accounts.models import platform_user_of
+from apps.accounts.permissions import can_manage_ic
 from config.db_errors import describe
 
 from .forms import ICImportForm, ICSettingForm
@@ -18,6 +19,7 @@ from .importer import read_worksheets
 from .models import ICSetting
 
 logger = logging.getLogger(__name__)
+audit = logging.getLogger("qi.audit")
 
 
 def add_save_error(form, error):
@@ -38,8 +40,8 @@ def manager_required(view):
     @login_required
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        if not request.user.is_active or not request.user.is_staff:
-            raise PermissionDenied("僅管理者可變更 IC 資料。")
+        if not can_manage_ic(request.user):
+            raise PermissionDenied("需有「IC 資料管理」權限才能變更 IC 資料，請洽最高管理員授權。")
         return view(request, *args, **kwargs)
     return wrapped
 
@@ -79,11 +81,19 @@ def ic_import(request, kind):
     form = ICImportForm(request.POST if request.method == "POST" else None,
                         request.FILES if request.method == "POST" else None,
                         instance=ICSetting(kind=kind))
+    if request.method == "POST" and request.POST.get("action") == "preview":
+        # Second confirmation: validate everything but write nothing, then let the manager rename.
+        if form.is_valid():
+            return JsonResponse(form.preview())
+        errors = [message for messages_ in form.errors.values() for message in messages_]
+        return JsonResponse({"errors": errors or ["匯入資料驗證失敗。"]}, status=400)
     if request.method == "POST" and form.is_valid():
         for item in form.settings:
             item.updated_by = platform_user_of(request.user)
         try:
             saved = form.save()
+            audit.info("IC 設定匯入：%s 由 %s 新增 %s", kind, platform_user_of(request.user),
+                       "、".join(f"{item.name}（id={item.pk}）" for item in saved) or "無")
             result = form.result
             messages.success(request, f'已依 {result["voltage_source"]} 新增 {len(saved)} 筆 IC 設定：'
                              f'完整儲存 {sum(len(item.points) for item in saved)} 點。'
@@ -113,10 +123,12 @@ def ic_edit(request, kind, pk):
             with transaction.atomic():
                 saved = form.save(commit=False)
                 if ICSetting.objects.filter(kind=kind, name=saved.name).exclude(pk=saved.pk).exists():
-                    form.add_error("name", "此類 IC 已有同名設定，請使用其他名稱。")
+                    form.add_error("model_number", f"此類 IC 已有名稱為「{saved.name}」的設定，請改用其他 IC 型號或電壓。")
                 else:
                     saved.updated_by = platform_user_of(request.user)
                     saved.save()
+                    audit.info("IC 設定修改：%s（id=%s，型號 %s）由 %s 儲存", saved.name, saved.pk,
+                               saved.model_number, saved.updated_by)
                     messages.success(request, "IC 設定已儲存；計算頁重新載入後即可選用。")
                     # Relative locations preserve the proxy mount without double-prefixing.
                     return redirect("../../")
@@ -131,6 +143,8 @@ def ic_delete(request, kind, pk):
     title = kind_title(kind)
     item = get_object_or_404(ICSetting, pk=pk, kind=kind)
     if request.method == "POST":
+        audit.info("IC 設定刪除：%s（id=%s，型號 %s，電壓 %s，%s 點）由 %s 刪除", item.name, item.pk, item.model_number,
+                   item.voltage, len(item.points or []), platform_user_of(request.user))
         item.delete()
         messages.success(request, "IC 設定已刪除。")
         return redirect("../../")

@@ -1,0 +1,23 @@
+{
+  "request_id": "example-ACP367",
+  "coil_model": "ACP367",
+  "inputs": {
+    "rxACR": 442.2821400143237,
+    "gapInput": 2.0,
+    "turns": 16.0,
+    "coilX": 27.718550349099694,
+    "freq": 100.0,
+    "rxL": 15.406572554821617,
+    "coilY": 24.35,
+    "k_used": 0.75,
+    "QTx": 21.35,
+    "coilX1": 18.115057402331853,
+    "shieldX": 34.469683286475835,
+    "edgeWrap": 0.2,
+    "wireD": 0.3,
+    "coilR": 3.85,
+    "coilY1": 13.97,
+    "shieldY": 27.64,
+    "strands": 1.0
+  }
+}

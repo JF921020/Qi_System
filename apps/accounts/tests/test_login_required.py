@@ -1,16 +1,16 @@
-"""DJANGO_REQUIRE_LOGIN=true puts the whole site behind sign-in, while the Google sign-in flow itself stays reachable."""
+"""DJANGO_REQUIRE_LOGIN=true puts the whole site behind sign-in, while the AD sign-in form itself stays reachable."""
 
 from django.test import TestCase, modify_settings, override_settings
 from django.urls import reverse
 
 from apps.history.models import CoilImage, HistoryRecord
 
-from .helpers import GOOGLE_SETTINGS, claims, google_login
+from .helpers import AD_SETTINGS, ad_login
 
 REQUIRED = "django.contrib.auth.middleware.LoginRequiredMiddleware"
 
 
-@override_settings(**GOOGLE_SETTINGS)
+@override_settings(**AD_SETTINGS)
 @modify_settings(MIDDLEWARE={"append": REQUIRED})
 class SiteWideLoginTests(TestCase):
     def test_pages_data_and_coil_files_require_login(self):
@@ -24,8 +24,7 @@ class SiteWideLoginTests(TestCase):
 
     def test_sign_in_flow_stays_public(self):
         self.assertEqual(self.client.get(reverse("login")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("accounts:google-start")).status_code, 302)
-        _, response, _ = google_login(self.client, claims(), "/ics/rx/")
+        response, _ = ad_login(self.client, "alice", next_url="/ics/rx/")
         self.assertEqual((response.status_code, response.get("Location")), (302, "/ics/rx/"), response.content[:400])
         self.client.logout()
         self.assertEqual(self.client.get("/favicon.ico").status_code, 200)

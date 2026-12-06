@@ -5,7 +5,6 @@ python-dotenv>=1.0,<2
 waitress>=3.0.2,<4
 whitenoise>=6.6,<7
 openpyxl>=3.1.5,<4
-google-auth>=2.30,<3
 requests>=2.32,<3
 pillow>=13.0.0,<14
 # 線圈效率模型（apps/prediction/model_package）指定版本

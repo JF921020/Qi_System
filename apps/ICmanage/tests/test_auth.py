@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import get_script_prefix, reverse, set_script_prefix
 
-from apps.accounts.tests.helpers import GOOGLE_SETTINGS, claims, google_login, platform_user
+from apps.accounts.tests.helpers import AD_SETTINGS, ad_login, ad_response, platform_user
 
 from ..models import ICSetting
 
@@ -41,8 +41,8 @@ class AccountAccessTests(TestCase):
                     self.assertContains(page, reverse("main:account-settings"))
         self.assertEqual(list(ICSetting.objects.values()), before)
 
-    @override_settings(**GOOGLE_SETTINGS)
-    def test_google_login_next_validation_and_post_logout(self):
+    @override_settings(**AD_SETTINGS)
+    def test_ad_login_next_validation_and_post_logout(self):
         login = reverse("login")
         calculation = reverse("main:index")
         page = self.client.get(calculation)
@@ -50,11 +50,13 @@ class AccountAccessTests(TestCase):
         self.assertNotContains(page, "登出")
         for field in ("chargeCurrentA", "chargeCurrentmA", "batVoltage"):
             self.assertContains(page, f'id="{field}"')
-        self.assertEqual(self.client.post(login, {"username": self.manager.username, "password": self.password}).status_code, 405)
+        # A Django password is never accepted: only the AD service decides.
+        rejected, _ = ad_login(self.client, "manager", self.password, response=ad_response(200, {"success": False}))
+        self.assertEqual(rejected.status_code, 403)
         self.assertNotIn("_auth_user_id", self.client.session)
         for next_url, target in (("/ics/rx/", "/ics/rx/"), ("https://example.org/", calculation)):
             self.client.logout()
-            _, response, _ = google_login(self.client, claims("manager@example.com", "sub-manager"), next_url)
+            response, _ = ad_login(self.client, "manager", next_url=next_url)
             self.assertRedirects(response, target)
         page = self.client.get(calculation)
         for field in ("chargeCurrentA", "chargeCurrentmA", "batVoltage"):
@@ -74,7 +76,7 @@ class AccountAccessTests(TestCase):
         for url in urls:
             self.assertEqual(client.post(url, {}).status_code, 403)
 
-    @override_settings(**GOOGLE_SETTINGS)
+    @override_settings(**AD_SETTINGS)
     def test_auth_redirects_through_prefix_rewriting_proxy(self):
         prefix = "/proxy/8000"
         self.addCleanup(set_script_prefix, get_script_prefix())
@@ -97,9 +99,8 @@ class AccountAccessTests(TestCase):
             for next_url, expected in ((protected_next, "/ics/rx/import/"),
                                        (prefix + "/ics/rx/?q=test", "/ics/rx/?q=test"),
                                        ("", "/"), ("https://example.org/", "/")):
-                _, logged_in, _ = google_login(self.client, claims("manager@example.com", "sub-manager"), next_url,
-                                               "/accounts/google/start/", "/accounts/google/callback/")
-                follow_proxy(logged_in, "/accounts/google/callback/", expected)
+                logged_in, _ = ad_login(self.client, "manager", next_url=next_url, path="/accounts/login/")
+                follow_proxy(logged_in, "/accounts/login/", expected)
                 logged_out = self.client.post("/accounts/logout/")
                 follow_proxy(logged_out, "/accounts/logout/", "/")
                 self.assertNotIn("_auth_user_id", self.client.session)

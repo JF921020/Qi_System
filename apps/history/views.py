@@ -27,7 +27,7 @@ def manager_api(view):
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         if not can_manage_history(request.user):
-            return JsonResponse({"message": "請先以 Google 帳號登入才能變更歷史數據；帳號若已停用，請聯絡系統管理者。"},
+            return JsonResponse({"message": "請先以 AD 帳號登入才能變更歷史數據；帳號若已停用，請聯絡系統管理者。"},
                                 status=403)
         return view(request, *args, **kwargs)
     return wrapped

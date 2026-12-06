@@ -83,13 +83,18 @@ class DeploymentSettingsTests(unittest.TestCase):
         self.assertIn("MAILERS", self.settings({"DJANGO_DEBUG": "true"}))
         self.assertNotIn("MAILERS", self.settings(PROD))
 
-    def test_google_settings_and_no_ad(self):
-        plain = self.settings({**PROD, "AD_AUTH_URL": "https://ad.example.test/"})  # a stale .env must not break startup
-        self.assertFalse([name for name in plain if name.startswith("AD_") or "SUPERUSER" in name])
+    def test_ad_settings_and_no_google(self):
+        plain = self.settings({**PROD, "GOOGLE_OAUTH_CLIENT_ID": "stale"})  # a stale .env must not break startup
+        self.assertFalse([name for name in plain if name.startswith("GOOGLE_")])
         self.assertFalse([name for name in plain["MIDDLEWARE"] if name.startswith("apps.accounts")])
-        self.assertEqual((plain["GOOGLE_OAUTH_CLIENT_ID"], plain["GOOGLE_ALLOWED_DOMAINS"]), ("", []))
-        tuned = self.settings({**PROD, "GOOGLE_OAUTH_CLIENT_ID": " id ", "GOOGLE_ALLOWED_DOMAINS": "Example.com, b.org "})
-        self.assertEqual((tuned["GOOGLE_OAUTH_CLIENT_ID"], tuned["GOOGLE_ALLOWED_DOMAINS"]), ("id", ["example.com", "b.org"]))
+        self.assertEqual((plain["AD_AUTH_URL"], plain["AD_AUTH_VERIFY"], plain["AD_LOGIN_MAX_FAILURES"]), ("", True, 5))
+        tuned = self.settings({**PROD, "AD_AUTH_URL": " https://ad.example.test/x ", "AD_AUTH_VERIFY": "false",
+                               "AD_AUTH_TIMEOUT": "3", "AD_LOGIN_LOCK_SECONDS": "60"})
+        self.assertEqual((tuned["AD_AUTH_URL"], tuned["AD_AUTH_VERIFY"], tuned["AD_AUTH_TIMEOUT"],
+                          tuned["AD_LOGIN_LOCK_SECONDS"]), ("https://ad.example.test/x", False, 3.0, 60))
+        self.assertEqual(self.settings({**PROD, "AD_AUTH_VERIFY": "/certs/ca.pem"})["AD_AUTH_VERIFY"], "/certs/ca.pem")
+        with self.assertRaises(ImproperlyConfigured):
+            self.settings({**PROD, "AD_LOGIN_MAX_FAILURES": "x"})
 
     def test_site_wide_login_is_opt_in(self):
         required = "django.contrib.auth.middleware.LoginRequiredMiddleware"

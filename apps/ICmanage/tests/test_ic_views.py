@@ -286,7 +286,7 @@ class ICImportTests(TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertIn("error", response.json())
         secure = Client(enforce_csrf_checks=True)
-        secure.force_login(get_user_model().objects.get(username="google_manager"))
+        secure.force_login(get_user_model().objects.get(username="ad_manager"))
         self.assertEqual(secure.post(url, {"action": "worksheets"}).status_code, 403)
         self.client.logout()
         self.assertEqual(self.client.post(url, {"action": "worksheets"}).status_code, 302)

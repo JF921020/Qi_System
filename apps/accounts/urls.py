@@ -1,10 +1,6 @@
-from django.urls import path
-
-from . import views
+from django.urls import path  # noqa: F401  (kept for future account routes)
 
 app_name = "accounts"
 
-urlpatterns = [
-    path("google/start/", views.google_start, name="google-start"),
-    path("google/callback/", views.google_callback, name="google-callback"),
-]
+# Sign-in is /accounts/login/ (config/urls.py); the AD form posts there. No other account routes yet.
+urlpatterns = []

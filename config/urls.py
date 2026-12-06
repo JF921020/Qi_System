@@ -41,7 +41,7 @@ def favicon(request):
 
 urlpatterns = [
     path("favicon.ico", favicon),
-    # Password login is retired: the site signs in only through Google. Django admin is not exposed.
+    # Password login is retired: the site signs in only through the AD verification API. Django admin is not exposed.
     path("accounts/login/", account_views.login_view, name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("accounts/", include("apps.accounts.urls")),

@@ -1,7 +1,7 @@
 """Who may do what on the platform.
 
 - Guests may use the calculation page and browse IC data.
-- Any signed-in Google account (an active platform user) may use every feature: IC import / edit / delete
+- Any signed-in AD account (an active platform user) may use every feature: IC import / edit / delete
   and managing their own history records.
 - PlatformUser.can_manage_ic / can_manage_history are kept in the database but are not checked.
 """

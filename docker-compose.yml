@@ -7,6 +7,10 @@
 # 本機一併啟動 MariaDB 容器（開發測試用）：
 #   docker compose --profile db up -d --build
 #
+# 測試環境一併啟動測試用 AD 驗證服務（與美律 AD 驗證 API 相同介面）：
+#   docker compose --profile ad-mock up -d --build
+#   docker compose exec ad-auth python ad_auth_server.py user add autotest
+#
 # 設定值全部放在 .env.docker（不進版控）；本機開發用的 .env 不會帶進容器。
 
 services:
@@ -43,6 +47,22 @@ services:
       retries: 12
       start_period: 20s
 
+  # ---- 以下僅在 --profile ad-mock 時啟動：測試用 AD 驗證服務 ----
+  # 平台以 AD_AUTH_URL=http://ad-auth:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143 呼叫；
+  # 正式環境改填美律 AD 驗證 API 的網址，不必啟動本服務。帳號資料存在 ad-auth-data volume。
+  ad-auth:
+    build: ./docker/ad-auth
+    image: qi-ad-auth:latest
+    profiles: ["ad-mock"]
+    env_file: .env.docker
+    environment:
+      AD_MOCK_USERS_FILE: /data/users.json
+      AD_MOCK_HOST: 0.0.0.0
+    volumes:
+      - ad-auth-data:/data
+    restart: unless-stopped
+
 volumes:
   mariadb-data:
+  ad-auth-data:
   qi-logs:

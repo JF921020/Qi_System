@@ -41,7 +41,7 @@ def manager_required(view):
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         if not can_manage_ic(request.user):
-            raise PermissionDenied("請先以 Google 帳號登入才能變更 IC 資料；帳號若已停用，請聯絡系統管理者。")
+            raise PermissionDenied("請先以 AD 帳號登入才能變更 IC 資料；帳號若已停用，請聯絡系統管理者。")
         return view(request, *args, **kwargs)
     return wrapped
 

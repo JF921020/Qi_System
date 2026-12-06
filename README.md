@@ -1,6 +1,6 @@
 # Qi 無線充電預測工具
 
-以 Django 管理 Rx IC／Charger IC 效率資料，並在瀏覽器即時計算無線充電效率、輸入功率與各階損耗。支援 Google 帳號登入、CSV／Excel 多電壓匯入、效率曲線檢視與編輯，以及歷史機型紀錄（含線圈圖片）。
+以 Django 管理 Rx IC／Charger IC 效率資料，並在瀏覽器即時計算無線充電效率、輸入功率與各階損耗。支援公司 AD 帳號登入（經 AD 驗證 API）、CSV／Excel 多電壓匯入、效率曲線檢視與編輯，以及歷史機型紀錄（含線圈圖片）。
 
 ## 功能概覽
 
@@ -9,7 +9,7 @@
 - **多電壓匯入**：既有電壓不覆蓋，新電壓照常新增，重複項目以紅字提示。
 - **曲線工作台**：搜尋 X 值、依 X 遞增顯示、分頁與即時 SVG 繪圖。
 - **歷史數據**：機型規格與線圈圖片存於資料庫；Rx／Charger IC 關聯到 IC 設定，卡片依該曲線查表效率。
-- **帳號**：計算頁與 IC 清單公開；以 Google 帳號登入後即可使用所有功能（IC 資料寫入、歷史數據）。
+- **帳號**：計算頁與 IC 清單公開；以公司 AD 帳號登入後即可使用所有功能（IC 資料寫入、歷史數據）。
 
 資料庫保存 IC 設定、歷史機型（含線圈圖片）與平台帳號，不保存匯入用的原始 Excel／CSV。數位化工具的自訂曲線僅供當次計算。
 
@@ -68,8 +68,9 @@ DJANGO_DEBUG=true
 DJANGO_SECRET_KEY=
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
 FORCE_SCRIPT_NAME=
-GOOGLE_OAUTH_CLIENT_ID=
-GOOGLE_OAUTH_CLIENT_SECRET=
+AD_AUTH_URL=http://127.0.0.1:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143
+AD_AUTH_API_USER=merry
+AD_AUTH_API_PASSWORD=與測試用 AD 驗證服務相同的 API 密碼
 ```
 
 | 變數 | 預設 | 說明 |
@@ -111,7 +112,7 @@ python -m waitress --listen=127.0.0.1:8000 config.wsgi:application
 python -m waitress --listen=0.0.0.0:8000 config.wsgi:application
 ```
 
-此時 Windows 防火牆需允許 TCP 8000（建議限制來源網段）。登入密碼會經過網路傳送，Google 登入的回呼網址必須是 Google OAuth 用戶端中登記的網址；其他電腦要登入時建議改用下方「Windows Server」的 HTTPS 架構與正式網域。
+此時 Windows 防火牆需允許 TCP 8000（建議限制來源網段）。登入時 AD 密碼會經過網路傳送，其他電腦要登入時建議改用下方「Windows Server」的 HTTPS 架構，或經 SSH Tunnel 連線。
 
 另開 PowerShell 檢查，兩者應回傳 HTTP 200：
 
@@ -120,28 +121,61 @@ curl.exe -s -o NUL -w "%{http_code}\n" http://127.0.0.1:8000/accounts/login/
 curl.exe -I http://127.0.0.1:8000/static/main/qi-tool.css
 ```
 
-## Google 登入
+## AD 帳號登入
 
-網站只使用 Google 帳號登入（OpenID Connect，含 state、nonce、PKCE；平台不保存密碼），不提供平台自有的帳號密碼登入，也不開放 Django `/admin/`。
+網站只使用公司 AD 帳號登入：登入頁送出帳號密碼後，由後端呼叫「AD 驗證 API」核對（`apps/accounts/ad.py`），平台不保存密碼，不提供平台自有的帳號密碼登入，也不開放 Django `/admin/`。登入不需要 HTTPS 回呼或第三方網站，內網 HTTP 與 SSH Tunnel 都能使用。
 
-1. 在 [Google Cloud Console](https://console.cloud.google.com/apis/credentials) 建立 OAuth 用戶端（網頁應用程式）。
-2. 「已授權的重新導向 URI」填 `https://<網站>/accounts/google/callback/`（本機開發為 `http://127.0.0.1:8000/accounts/google/callback/`）。
-3. 把用戶端 ID 與密鑰填入 `.env`：
+**AD 驗證 API 介面**（美律 AD 驗證 API 與測試用服務相同）
+
+| 項目 | 內容 |
+| --- | --- |
+| 請求 | `POST AD_AUTH_URL`，標頭 `Authorization: Basic base64(AD_AUTH_API_USER:AD_AUTH_API_PASSWORD)`，本文 `{"username": base64(帳號), "password": base64(密碼)}` |
+| 成功 | 2xx 且 `{"success": true}` |
+| 帳密錯誤 | `{"success": false}` → 顯示「AD 帳號或密碼錯誤」，並計入失敗次數 |
+| API 帳密錯誤 | 401／403 且沒有 `success` 欄位 → 「拒絕本系統的連線帳號」 |
+| 其他 | 連不到或回應異常 → 「無法連線／回應異常」 |
+
+帳號 `MERRY\joseph`、`joseph@merry.com.tw`、`JOSEPH` 都視為 `joseph`。同一帳號連續失敗 `AD_LOGIN_MAX_FAILURES` 次（預設 5）會鎖定 `AD_LOGIN_LOCK_SECONDS` 秒（預設 900）；同一來源 IP 的上限是 4 倍。
 
 ```dotenv
-GOOGLE_OAUTH_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
-GOOGLE_OAUTH_CLIENT_SECRET=用戶端密鑰
-# 選填：限定信箱網域（逗號分隔）；反向代理改變主機或協定時指定回呼網址
-GOOGLE_ALLOWED_DOMAINS=
-GOOGLE_OAUTH_REDIRECT_URI=
+AD_AUTH_URL=http://127.0.0.1:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143
+AD_AUTH_API_USER=merry
+AD_AUTH_API_PASSWORD=API 連線密碼
+# HTTPS 憑證：留白＝驗證；內部 CA 填 CA 憑證檔路徑；false＝不驗證（僅限測試）
+AD_AUTH_VERIFY=
 ```
+
+### 測試用 AD 驗證服務與切換到美律
+
+`docker/ad-auth/` 是自製的測試用 AD 驗證服務，介面、路徑與埠號都和美律 AD 驗證 API 相同。測試環境指向它；正式環境只要把 `AD_AUTH_URL` 的主機改成美律的位址，並填入美律提供的 API 帳密，程式完全不用改。
+
+| 環境 | `AD_AUTH_URL` |
+| --- | --- |
+| Docker（`--profile ad-mock`） | `http://ad-auth:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143` |
+| 同一台機器直接執行 | `http://127.0.0.1:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143` |
+| 正式（美律） | `https://<美律主機>:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143` |
+
+```bash
+# Docker：.env.docker 設定 AD_MOCK_API_PASSWORD，且 AD_AUTH_API_PASSWORD 填相同的值
+docker compose --profile ad-mock up -d --build
+docker compose exec ad-auth python ad_auth_server.py user add autotest     # 新增測試帳號（密碼輸入時不顯示）
+docker compose exec ad-auth python ad_auth_server.py user list
+
+# 不用 Docker：複製 docker/ad-auth/.env.example 為 .env 並填 AD_MOCK_API_PASSWORD
+cd docker/ad-auth
+python3 ad_auth_server.py user add autotest
+nohup python3 ad_auth_server.py serve >> ad_auth.log 2>&1 &
+python3 ad_auth_server.py check autotest      # 以平台相同格式呼叫 API，確認服務與帳密
+```
+
+測試帳號只保存 PBKDF2-SHA256 雜湊。切換到美律前，可在平台主機執行 `python3 docker/ad-auth/ad_auth_server.py check <自己的帳號> --url <美律網址>`，先確認連線與帳密都正常。
 
 | 身分 | 權限 |
 | --- | --- |
 | 訪客（未登入） | 使用計算頁、瀏覽 IC 清單；看不到歷史數據 |
-| 平台使用者（以 Google 帳號登入即是） | 所有功能：匯入、編輯、刪除 IC 設定；新增歷史數據，並檢視／編輯／刪除／匯出自己新增的紀錄（別人的紀錄看不到） |
+| 平台使用者（以 AD 帳號登入即是） | 所有功能：匯入、編輯、刪除 IC 設定；新增歷史數據，並檢視／編輯／刪除／匯出自己新增的紀錄（別人的紀錄看不到） |
 
-伺服器需能連到 Google（`oauth2.googleapis.com`、`www.googleapis.com`）才能完成登入。要停用某個帳號，將資料庫 `accounts_platform_user` 該列的 `is_active` 設為 0。
+要停用某個帳號，將資料庫 `accounts_platform_user` 該列的 `is_active` 設為 0。先前以 Google 登入建立的帳號仍保留在資料庫（登入方式顯示「Google（已停用）」），但無法再登入。這些帳號的歷史數據要改由 AD 帳號接手時，需在資料庫將該列的 `ad_username` 設為對應的 AD 帳號。
 
 寫入操作與登出受 CSRF 保護。平台使用者存於 `accounts_platform_user`，IC 最後修改者與歷史數據量測人員皆關聯此資料表。
 
@@ -272,8 +306,10 @@ DB_USER=qi_app
 DB_PASSWORD=強密碼
 DB_HOST=127.0.0.1
 DB_PORT=3306
-GOOGLE_OAUTH_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
-GOOGLE_OAUTH_CLIENT_SECRET=用戶端密鑰
+AD_AUTH_URL=https://<美律主機>:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143
+AD_AUTH_API_USER=美律提供的 API 帳號
+AD_AUTH_API_PASSWORD=美律提供的 API 密碼
+AD_AUTH_VERIFY=C:\certs\merry-ca.pem
 FORCE_SCRIPT_NAME=
 ```
 
@@ -350,9 +386,9 @@ Get-ChildItem Cert:\LocalMachine\My | Format-List Subject, Thumbprint, NotAfter 
 
 其他代理架構請參考 [Waitress 反向代理文件](https://docs.pylonsproject.org/projects/waitress/en/stable/reverse-proxy.html)。
 
-**5. Google 登入**
+**5. AD 登入**
 
-在 Google OAuth 用戶端加入正式網址的回呼 `https://qi.example.com/accounts/google/callback/`，確認伺服器連得到 Google 後登入一次測試。
+確認伺服器連得到 `AD_AUTH_URL`（內部 CA 簽發的憑證需設定 `AD_AUTH_VERIFY`）後，以 AD 帳號登入一次測試。
 
 **6. 更新程式**
 
@@ -396,7 +432,8 @@ docker compose logs -f web
 - 容器內的 `localhost` 是容器本身：外部 MariaDB 填主機名稱或 IP；Docker Desktop 連本機 MariaDB 用 `host.docker.internal`；`--profile db` 時 `DB_HOST=db`，並讓 `MARIADB_DATABASE／USER／PASSWORD` 與 `DB_NAME／USER／PASSWORD` 相同。
 - `DJANGO_MIGRATE_ON_START=true` 時容器啟動會先執行 `migrate`。正式機建議設為 false，先備份資料庫再手動執行 `docker compose run --rm web python manage.py migrate`。
 - 對外埠預設 8000，可用 `QI_HTTP_PORT` 調整。前面有 Nginx／IIS 反向代理時設定 `WAITRESS_TRUSTED_PROXY`（代理在別台或另一個容器填 `*`），讓 Waitress 採用 `X-Forwarded-Proto／For`；全站 HTTPS 另設 `DJANGO_HTTPS=true`。
-- 更新程式：`git pull` 後再執行 `docker compose up -d --build`。上傳的圖檔與附件存在資料庫；稽核日誌存在 `qi-logs` volume。
+- 測試環境加上 `--profile ad-mock` 一併啟動測試用 AD 驗證服務（見「AD 帳號登入」）。
+- 更新程式：以控制台「SSH 上傳部署」上傳程式後執行 `docker compose up -d --build`，或 `git pull` 後執行同一指令。上傳的圖檔與附件存在資料庫；稽核日誌存在 `qi-logs` volume。
 
 ### 靜態檔案與子路徑
 
@@ -412,22 +449,24 @@ python manage.py test apps.main apps.ICmanage apps.accounts apps.history config
 
 - 測試會建立測試資料庫並自動寫入 12 筆原內建 IC 設定（`config/test_runner.py`，資料來自 `apps/main/tests/fixtures/seed_ic_settings.json`）；正式資料庫不會寫入這些資料。
 - Django 測試會透過 Node.js 一併執行瀏覽器端 JS 測試，也可單獨執行，例如 `node apps/main/tests/js/request_flow.cjs`。
-- 測試涵蓋計算、Google 登入（以模擬取代實際連線）、CSV／Excel 匯入、重複電壓、交易回滾、曲線互動與歷史數據；不代表正式 Google OAuth 設定、IIS 或實際伺服器已通過驗證。
+- 測試涵蓋計算、AD 登入（以模擬回應測試 API 介面、帳號對應、失敗鎖定與錯誤訊息）、CSV／Excel 匯入、重複電壓、交易回滾、曲線互動與歷史數據；不代表美律 AD 驗證 API、IIS 或實際伺服器已通過驗證。
 
 | 位置 | 內容 |
 | --- | --- |
 | `apps/<app>/tests/test_*.py` | Django 測試 |
 | `apps/<app>/tests/js/*.cjs` | 瀏覽器端 JS 測試（Node.js，無額外依賴） |
 | `apps/<app>/tests/fixtures/` | 測試資料，例如曲線基準、舊版計算結果 |
-| `apps/<app>/tests/helpers.py` | 共用輔助，例如 Google 登入模擬、JS 計算呼叫 |
+| `apps/<app>/tests/helpers.py` | 共用輔助，例如 AD 登入模擬、JS 計算呼叫 |
 | `config/tests/` | 部署設定、轉址與資料庫錯誤解析測試 |
 
 | 狀況 | 檢查位置 |
 | --- | --- |
 | CSS／圖表更新未生效 | 是否已 `collectstatic` 並重啟服務 |
 | `DisallowedHost` | `DJANGO_ALLOWED_HOSTS` 與代理傳送的 Host |
-| Google 登入顯示 `redirect_uri_mismatch` | OAuth 用戶端登記的回呼網址與實際網址（協定、主機、子路徑）是否一致，必要時設定 `GOOGLE_OAUTH_REDIRECT_URI` |
-| Google 登入顯示「無法連線至 Google」 | 伺服器能否連到 `oauth2.googleapis.com`、`www.googleapis.com` |
+| 登入顯示「尚未設定 AD 驗證服務」 | `.env`／`.env.docker` 是否填了 `AD_AUTH_URL`、`AD_AUTH_API_USER`、`AD_AUTH_API_PASSWORD` |
+| 登入顯示「無法連線至 AD 驗證服務」 | 平台能否連到 `AD_AUTH_URL`；測試服務是否已啟動（Docker 用 `--profile ad-mock`）；HTTPS 憑證是否需設定 `AD_AUTH_VERIFY` |
+| 登入顯示「拒絕本系統的連線帳號」 | `AD_AUTH_API_USER／AD_AUTH_API_PASSWORD` 與 AD 驗證服務的設定不一致 |
+| 登入顯示「登入失敗次數過多」 | 等 `AD_LOGIN_LOCK_SECONDS` 秒後再試，或重啟平台清除計數 |
 | 匯入後沒有新增資料 | 紅字是否列出全部重複電壓，或有格式／名稱錯誤 |
 | 無法編輯歷史數據 | 是否為該筆紀錄的量測人員 |
 | 資料庫結構錯誤 | 程式與 migration 是否同步；先備份，再查 `showmigrations` |
@@ -452,7 +491,8 @@ python manage.py test apps.main apps.ICmanage apps.accounts apps.history config
 | `apps/ICmanage/forms.py`、`views.py` | 匯入重複判斷、儲存與訊息 |
 | `apps/ICmanage/models.py`、`catalog.py` | IC 模型與前端曲線目錄 |
 | `apps/ICmanage/static/ICmanage/curve-workbench.js` | SVG 曲線、軸刻度與點位互動 |
-| `apps/accounts/` | Google 登入（`google.py`）、平台帳號 |
+| `apps/accounts/` | AD 登入（`ad.py` 呼叫 AD 驗證 API）、平台帳號 |
+| `docker/ad-auth/` | 測試用 AD 驗證服務（與美律 AD 驗證 API 相同介面） |
 
 ## 已知落差
 

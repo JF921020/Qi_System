@@ -33,12 +33,11 @@ class AccountMenuTests(TestCase):
             self.assertContains(home, reverse("ICmanage:ic-list", args=["charger"]))
             settings = self.client.get(reverse("main:account-settings"))
             self.assertNotContains(settings, "最高管理員")
-            self.assertNotContains(settings, "AD 帳號")
             if user:
                 self.assertContains(settings, f'action="{reverse("logout")}"')
                 self.assertContains(settings, 'name="csrfmiddlewaretoken"')
                 self.assertContains(settings, "可使用所有平台功能")
-                self.assertContains(settings, "Google")
+                self.assertContains(settings, "AD 帳號")
             else:
                 self.assertContains(settings, "目前尚未登入")
                 self.assertNotContains(settings, "登出")

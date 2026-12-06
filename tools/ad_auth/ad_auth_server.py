@@ -50,6 +50,7 @@ DEFAULT_PATH = "/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143"
 USERNAME_RE = re.compile(r"^[a-z0-9._-]{1,64}$")
 PBKDF2_ROUNDS = 390_000
 MAX_BODY = 8 * 1024
+WRONG_CREDENTIALS = "帳號或密碼錯誤"
 
 log = logging.getLogger("ad-auth")
 
@@ -162,9 +163,9 @@ class UserStore:
         if entry is None:
             # 仍計算一次雜湊，避免從回應時間猜出帳號是否存在
             self._verify(password, self._hash("dummy", b"0" * 16))
-            return False, "帳號或密碼錯誤"
+            return False, WRONG_CREDENTIALS
         if not self._verify(password, entry.get("password", "")):
-            return False, "帳號或密碼錯誤"
+            return False, WRONG_CREDENTIALS
         if not entry.get("enabled", True):
             return False, "帳號已停用"
         return True, ""
@@ -231,7 +232,7 @@ class Handler(BaseHTTPRequestHandler):
             self._reply(400, {"success": False, "message": "請求格式錯誤"})
             return
         if not username or not password:
-            self._reply(200, {"success": False, "message": "帳號或密碼錯誤"})
+            self._reply(200, {"success": False, "message": WRONG_CREDENTIALS})
             return
         success, message = self.store.authenticate(username, password)
         log.info("登入驗證 %s：%s（%.0f ms）", username, "成功" if success else f"失敗：{message}",
@@ -285,30 +286,46 @@ def read_password(confirm: bool = True) -> str:
     return password
 
 
+def _list_users(store: UserStore) -> None:
+    users = store.list()
+    if not users:
+        print("尚無測試帳號。")
+    for name, entry in sorted(users.items()):
+        state = "啟用" if entry.get("enabled", True) else "停用"
+        print(f"{name:<24} {state}  {entry.get('display_name', '')}  更新：{entry.get('updated_at', '')}")
+
+
+def _set_password(store: UserStore, username: str, args) -> None:
+    if args.action == "passwd" and username not in store.list():
+        sys.exit(f"[錯誤] 找不到帳號 {username}")
+    created = store.set_password(username, read_password(), args.name or "")
+    print(f"已{'新增' if created else '更新'}測試帳號 {username}")
+
+
+def _set_enabled(store: UserStore, username: str, args) -> None:
+    enable = args.action == "enable"
+    if not store.set_enabled(username, enable):
+        sys.exit(f"[錯誤] 找不到帳號 {username}")
+    print(f"已{'啟用' if enable else '停用'} {username}")
+
+
+def _delete_user(store: UserStore, username: str, _args) -> None:
+    print(f"已刪除 {username}" if store.delete(username) else f"找不到帳號 {username}")
+
+
+USER_ACTIONS = {"add": _set_password, "passwd": _set_password,
+                "disable": _set_enabled, "enable": _set_enabled, "delete": _delete_user}
+
+
 def user_command(config: dict, args) -> None:
     store = UserStore(config["users_file"])
     if args.action == "list":
-        users = store.list()
-        if not users:
-            print("尚無測試帳號。")
-        for name, entry in sorted(users.items()):
-            state = "啟用" if entry.get("enabled", True) else "停用"
-            print(f"{name:<24} {state}  {entry.get('display_name', '')}  更新：{entry.get('updated_at', '')}")
+        _list_users(store)
         return
     username = normalize(args.username or "")
     if not username:
         sys.exit("[錯誤] 帳號只能使用英數字與 . _ -，最多 64 字元。")
-    if args.action in ("add", "passwd"):
-        if args.action == "passwd" and username not in store.list():
-            sys.exit(f"[錯誤] 找不到帳號 {username}")
-        created = store.set_password(username, read_password(), args.name or "")
-        print(f"已{'新增' if created else '更新'}測試帳號 {username}")
-    elif args.action in ("disable", "enable"):
-        if not store.set_enabled(username, args.action == "enable"):
-            sys.exit(f"[錯誤] 找不到帳號 {username}")
-        print(f"已{'啟用' if args.action == 'enable' else '停用'} {username}")
-    elif args.action == "delete":
-        print(f"已刪除 {username}" if store.delete(username) else f"找不到帳號 {username}")
+    USER_ACTIONS[args.action](store, username, args)
 
 
 def check_command(config: dict, args) -> None:
@@ -320,7 +337,8 @@ def check_command(config: dict, args) -> None:
     request = urllib.request.Request(url, data=body, method="POST", headers={
         "Authorization": f"Basic {b64(config['api_user'] + ':' + api_password)}",
         "Content-Type": "application/json", "Accept": "application/json"})
-    context = ssl._create_unverified_context() if args.insecure else None
+    # 一律驗證憑證與主機名稱；測試環境的自簽憑證以 --cafile 指定信任的 CA／憑證檔
+    context = ssl.create_default_context(cafile=args.cafile) if args.cafile else None
     try:
         with urllib.request.urlopen(request, timeout=10, context=context) as response:
             print(f"HTTP {response.status}：{response.read().decode('utf-8')}")
@@ -344,7 +362,7 @@ def main() -> None:
     check = sub.add_parser("check", help="呼叫 API 確認服務與帳密")
     check.add_argument("username")
     check.add_argument("--url", help="API 完整網址（預設為本機服務）")
-    check.add_argument("--insecure", action="store_true", help="HTTPS 自簽憑證時略過憑證驗證（僅限測試）")
+    check.add_argument("--cafile", help="HTTPS 使用自簽或內部 CA 憑證時，指定信任的 CA／憑證檔（仍會驗證主機名稱）")
     args = parser.parse_args()
     config = settings()
     if args.command == "serve":

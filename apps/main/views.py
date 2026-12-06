@@ -17,6 +17,7 @@ def account_settings(request):
     })
 
 
+@require_GET
 def index(request):
     curves, settings = database_catalog()
     scripts = (Path(__file__).parent / "static/main").glob("qi-tool-*.js")

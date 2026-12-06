@@ -1,7 +1,7 @@
 """Client for the AD account verification API.
 
 The API is the company AD verification webhook. In test environments it is the drop-in test service in
-docker/ad-auth/, which answers the same contract, so switching only changes AD_AUTH_URL and the API account.
+tools/ad_auth/, which answers the same contract, so switching only changes AD_AUTH_URL and the API account.
 
 Contract
     POST AD_AUTH_URL

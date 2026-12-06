@@ -147,28 +147,23 @@ AD_AUTH_VERIFY=
 
 ### 測試用 AD 驗證服務與切換到美律
 
-`docker/ad-auth/` 是自製的測試用 AD 驗證服務，介面、路徑與埠號都和美律 AD 驗證 API 相同。測試環境指向它；正式環境只要把 `AD_AUTH_URL` 的主機改成美律的位址，並填入美律提供的 API 帳密，程式完全不用改。
+`tools/ad_auth/` 是自製的測試用 AD 驗證服務，介面、路徑與埠號都和美律 AD 驗證 API 相同。測試環境指向它；正式環境只要把 `AD_AUTH_URL` 的主機改成美律的位址，並填入美律提供的 API 帳密，程式完全不用改。
 
 | 環境 | `AD_AUTH_URL` |
 | --- | --- |
-| Docker（`--profile ad-mock`） | `http://ad-auth:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143` |
 | 同一台機器直接執行 | `http://127.0.0.1:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143` |
 | 正式（美律） | `https://<美律主機>:15678/webhook/8822ffd2-f822-441a-bd4c-da30bd70f143` |
 
 ```bash
-# Docker：.env.docker 設定 AD_MOCK_API_PASSWORD，且 AD_AUTH_API_PASSWORD 填相同的值
-docker compose --profile ad-mock up -d --build
-docker compose exec ad-auth python ad_auth_server.py user add autotest     # 新增測試帳號（密碼輸入時不顯示）
-docker compose exec ad-auth python ad_auth_server.py user list
-
-# 不用 Docker：複製 docker/ad-auth/.env.example 為 .env 並填 AD_MOCK_API_PASSWORD
-cd docker/ad-auth
-python3 ad_auth_server.py user add autotest
+# 複製 tools/ad_auth/.env.example 為 .env 並填 AD_MOCK_API_PASSWORD（平台 AD_AUTH_API_PASSWORD 填相同的值）
+cd tools/ad_auth
+python3 ad_auth_server.py user add autotest   # 新增測試帳號（密碼輸入時不顯示）
+python3 ad_auth_server.py user list
 nohup python3 ad_auth_server.py serve >> ad_auth.log 2>&1 &
 python3 ad_auth_server.py check autotest      # 以平台相同格式呼叫 API，確認服務與帳密
 ```
 
-測試帳號只保存 PBKDF2-SHA256 雜湊。切換到美律前，可在平台主機執行 `python3 docker/ad-auth/ad_auth_server.py check <自己的帳號> --url <美律網址>`，先確認連線與帳密都正常。
+測試帳號只保存 PBKDF2-SHA256 雜湊。切換到美律前，可在平台主機執行 `python3 tools/ad_auth/ad_auth_server.py check <自己的帳號> --url <美律網址>`，先確認連線與帳密都正常。
 
 | 身分 | 權限 |
 | --- | --- |
@@ -417,23 +412,9 @@ python -m waitress --listen=127.0.0.1:8000 config.wsgi:application
 
 對外服務另需反向代理、HTTPS 與服務管理（如 systemd）。
 
-### Docker
+### 部署到伺服器（SSH 上傳）
 
-映像檔以 `python:3.12-slim-bookworm` 為基礎，已內含 MariaDB 用戶端函式庫（`libmariadb3`）與 XGBoost 需要的 `libgomp1`，建置時自動執行 `collectstatic`，以非 root 帳號 `qi` 透過 Waitress 在容器 8000 埠提供服務。相關檔案：`Dockerfile`、`docker-compose.yml`、`docker/entrypoint.sh`、`.env.docker.example`、`.dockerignore`。
-
-```bash
-cp .env.docker.example .env.docker      # 填入資料庫、DJANGO_SECRET_KEY、DJANGO_ALLOWED_HOSTS 等
-docker compose up -d --build            # 連既有的 MariaDB
-docker compose --profile db up -d --build   # 開發測試：一併啟動 MariaDB 11.4 容器並建立資料庫與帳號
-docker compose logs -f web
-```
-
-- 設定值都放在 `.env.docker`（不進版控），各項說明同 `.env.example`；本機的 `.env` 不會被建進映像檔。
-- 容器內的 `localhost` 是容器本身：外部 MariaDB 填主機名稱或 IP；Docker Desktop 連本機 MariaDB 用 `host.docker.internal`；`--profile db` 時 `DB_HOST=db`，並讓 `MARIADB_DATABASE／USER／PASSWORD` 與 `DB_NAME／USER／PASSWORD` 相同。
-- `DJANGO_MIGRATE_ON_START=true` 時容器啟動會先執行 `migrate`。正式機建議設為 false，先備份資料庫再手動執行 `docker compose run --rm web python manage.py migrate`。
-- 對外埠預設 8000，可用 `QI_HTTP_PORT` 調整。前面有 Nginx／IIS 反向代理時設定 `WAITRESS_TRUSTED_PROXY`（代理在別台或另一個容器填 `*`），讓 Waitress 採用 `X-Forwarded-Proto／For`；全站 HTTPS 另設 `DJANGO_HTTPS=true`。
-- 測試環境加上 `--profile ad-mock` 一併啟動測試用 AD 驗證服務（見「AD 帳號登入」）。
-- 更新程式：以控制台「SSH 上傳部署」上傳程式後執行 `docker compose up -d --build`，或 `git pull` 後執行同一指令。上傳的圖檔與附件存在資料庫；稽核日誌存在 `qi-logs` volume。
+伺服器本身已是容器，不在其中再建立 Docker；平台以 Python 虛擬環境＋Waitress 執行。以本機控制台「版本與部署 → SSH 上傳部署」把 developer 分支上傳覆蓋，並自動執行 `pip install`、`migrate`、`collectstatic`、`check` 與重啟；伺服器的 git 會同步到相同的 commit。上傳的圖檔與附件存在資料庫，伺服器上的 `.env`、`venv/`、`logs/` 不會被覆蓋。
 
 ### 靜態檔案與子路徑
 
@@ -463,8 +444,8 @@ python manage.py test apps.main apps.ICmanage apps.accounts apps.history config
 | --- | --- |
 | CSS／圖表更新未生效 | 是否已 `collectstatic` 並重啟服務 |
 | `DisallowedHost` | `DJANGO_ALLOWED_HOSTS` 與代理傳送的 Host |
-| 登入顯示「尚未設定 AD 驗證服務」 | `.env`／`.env.docker` 是否填了 `AD_AUTH_URL`、`AD_AUTH_API_USER`、`AD_AUTH_API_PASSWORD` |
-| 登入顯示「無法連線至 AD 驗證服務」 | 平台能否連到 `AD_AUTH_URL`；測試服務是否已啟動（Docker 用 `--profile ad-mock`）；HTTPS 憑證是否需設定 `AD_AUTH_VERIFY` |
+| 登入顯示「尚未設定 AD 驗證服務」 | `.env` 是否填了 `AD_AUTH_URL`、`AD_AUTH_API_USER`、`AD_AUTH_API_PASSWORD` |
+| 登入顯示「無法連線至 AD 驗證服務」 | 平台能否連到 `AD_AUTH_URL`；測試服務是否已啟動（控制台「測試用 AD 驗證服務 → 狀態」）；HTTPS 憑證是否需設定 `AD_AUTH_VERIFY` |
 | 登入顯示「拒絕本系統的連線帳號」 | `AD_AUTH_API_USER／AD_AUTH_API_PASSWORD` 與 AD 驗證服務的設定不一致 |
 | 登入顯示「登入失敗次數過多」 | 等 `AD_LOGIN_LOCK_SECONDS` 秒後再試，或重啟平台清除計數 |
 | 匯入後沒有新增資料 | 紅字是否列出全部重複電壓，或有格式／名稱錯誤 |
@@ -492,7 +473,7 @@ python manage.py test apps.main apps.ICmanage apps.accounts apps.history config
 | `apps/ICmanage/models.py`、`catalog.py` | IC 模型與前端曲線目錄 |
 | `apps/ICmanage/static/ICmanage/curve-workbench.js` | SVG 曲線、軸刻度與點位互動 |
 | `apps/accounts/` | AD 登入（`ad.py` 呼叫 AD 驗證 API）、平台帳號 |
-| `docker/ad-auth/` | 測試用 AD 驗證服務（與美律 AD 驗證 API 相同介面） |
+| `tools/ad_auth/` | 測試用 AD 驗證服務（與美律 AD 驗證 API 相同介面） |
 
 ## 已知落差
 

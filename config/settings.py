@@ -131,7 +131,7 @@ def env_list(name):
 
 # Sign-in is only through the AD account verification API (apps/accounts/ad.py). Any AD account the API
 # accepts becomes a platform user who can use every feature. Test environments point AD_AUTH_URL at the
-# drop-in test service (docker/ad-auth); production points it at the company AD API. Nothing else changes.
+# drop-in test service (tools/ad_auth); production points it at the company AD API. Nothing else changes.
 AD_AUTH_URL = os.getenv("AD_AUTH_URL", "").strip()
 # Basic auth account of the API itself (not a user's AD account).
 AD_AUTH_API_USER = os.getenv("AD_AUTH_API_USER", "").strip()

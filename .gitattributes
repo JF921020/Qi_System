@@ -1,3 +1,2 @@
-# Shell 腳本在容器內執行，固定使用 LF 換行
+# Shell 腳本在 Linux 伺服器執行，固定使用 LF 換行
 *.sh text eol=lf
-Dockerfile text eol=lf

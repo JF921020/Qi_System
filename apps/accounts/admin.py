@@ -12,7 +12,7 @@ class PlatformUserAdmin(admin.ModelAdmin):
     fields = ("public_id", "username", "email", "is_active", "created_at", "last_login_at")
 
     def has_add_permission(self, request):
-        return False  # Accounts are created only by verified Google sign-in.
+        return False  # Accounts are created only by AD sign-in.
 
     def has_change_permission(self, request, obj=None):
         return request.user.is_superuser

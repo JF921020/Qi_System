@@ -63,7 +63,7 @@ if SESSION_COOKIE_AGE <= 0:
 SESSION_EXPIRE_AT_BROWSER_CLOSE = env_bool("DJANGO_SESSION_EXPIRE_AT_BROWSER_CLOSE", True)
 
 
-# Whole site behind Google sign-in (curves, history records and coil files included).
+# Whole site behind AD sign-in (curves, history records and coil files included).
 # Off by default: the site is meant for the intranet; turn it on when it is reachable from outside.
 REQUIRE_LOGIN = env_bool("DJANGO_REQUIRE_LOGIN")
 
@@ -129,13 +129,24 @@ def env_list(name):
     return [item.strip().lower() for item in os.getenv(name, "").split(",") if item.strip()]
 
 
-# Google sign-in is the only sign-in. Any verified Google account (limited by GOOGLE_ALLOWED_DOMAINS when set)
-# becomes a platform user who can use every feature.
-GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
-GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
-# Leave blank to derive it from the request; set it when a proxy changes host or scheme.
-GOOGLE_OAUTH_REDIRECT_URI = os.getenv("GOOGLE_OAUTH_REDIRECT_URI", "").strip()
-GOOGLE_ALLOWED_DOMAINS = env_list("GOOGLE_ALLOWED_DOMAINS")  # blank = any verified Google account
+# Sign-in is only through the AD account verification API (apps/accounts/ad.py). Any AD account the API
+# accepts becomes a platform user who can use every feature. Test environments point AD_AUTH_URL at the
+# drop-in test service (tools/ad_auth); production points it at the company AD API. Nothing else changes.
+AD_AUTH_URL = os.getenv("AD_AUTH_URL", "").strip()
+# Basic auth account of the API itself (not a user's AD account).
+AD_AUTH_API_USER = os.getenv("AD_AUTH_API_USER", "").strip()
+AD_AUTH_API_PASSWORD = os.getenv("AD_AUTH_API_PASSWORD", "")
+try:
+    AD_AUTH_TIMEOUT = float(os.getenv("AD_AUTH_TIMEOUT") or 10)
+    AD_LOGIN_MAX_FAILURES = int(os.getenv("AD_LOGIN_MAX_FAILURES") or 5)
+    AD_LOGIN_LOCK_SECONDS = int(os.getenv("AD_LOGIN_LOCK_SECONDS") or 900)
+except ValueError:
+    raise ImproperlyConfigured("AD_AUTH_TIMEOUT, AD_LOGIN_MAX_FAILURES and AD_LOGIN_LOCK_SECONDS must be numbers.") from None
+# TLS check of the AD API: blank = verify with the system CA store, a file path = that CA bundle
+# (internal CA), false = no check (test only).
+_ad_verify = os.getenv("AD_AUTH_VERIFY", "").strip()
+AD_AUTH_VERIFY = (True if not _ad_verify or _ad_verify.lower() in ("true", "1", "yes", "on")
+                  else False if _ad_verify.lower() in ("false", "0", "no", "off") else _ad_verify)
 
 
 # Database
@@ -168,7 +179,7 @@ elif DB_ENGINE == "mysql":
 else:
     raise ImproperlyConfigured("DB_ENGINE must be mysql or mssql.")
 
-# Accounts sign in only through Google and have unusable passwords, so no password validators.
+# Accounts sign in only through the AD API and have unusable passwords, so no password validators.
 
 
 # Internationalization

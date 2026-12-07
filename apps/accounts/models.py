@@ -6,13 +6,13 @@ from .identifiers import generate_public_id
 
 
 class PlatformUser(models.Model):
-    """Platform identity created on the first Google sign-in; every active account can use all features."""
+    """Platform identity created on the first AD sign-in; every active account can use all features."""
 
     # NULL keeps the unique constraint usable for rows without an email.
     email = models.EmailField("信箱", unique=True, null=True, blank=True)
     username = models.CharField("使用者名稱", max_length=150, unique=True)
     public_id = models.CharField("平台使用者 ID", max_length=187, unique=True, editable=False)
-    # Stable Google account key ("sub" claim); the email may change, this does not.
+    # Left over from the retired Google sign-in; kept so old rows and their history links survive.
     google_sub = models.CharField("Google 帳號識別碼", max_length=255, unique=True, null=True, blank=True,
                                   editable=False)
     # Unused (left over from a trial of AD sign-in); kept so the column and old rows survive.
@@ -37,7 +37,7 @@ class PlatformUser(models.Model):
 
     @property
     def login_method(self):
-        return "Google" if self.google_sub else "—"
+        return "AD" if self.ad_username else "Google（已停用）" if self.google_sub else "—"
 
     def save(self, *args, **kwargs):
         self.email = (self.email or "").strip().lower() or None

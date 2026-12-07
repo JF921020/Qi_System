@@ -69,7 +69,7 @@ class PermissionTests(Users, TestCase):
                 with self.subTest(url=url, user=user):
                     response = self.client.post(url, {"model": "X", "capacity_mah": 1, "voltage_v": 1, "c_rate": 1})
                     self.assertEqual(response.status_code, 403)
-                    self.assertIn("請先以 Google 帳號登入", response.json()["message"])
+                    self.assertIn("請先以 AD 帳號登入", response.json()["message"])
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(urls[0]).status_code, 405)
         self.assertEqual(list(HistoryRecord.objects.values_list("model", flat=True)), ["ACP212"])

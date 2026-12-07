@@ -1,16 +1,15 @@
 import re
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
-from .google import GoogleAuthError
+from .ad import ADAuthError
 from .models import PlatformUser
 
 
-def unique_username(email):
-    base = re.sub(r"[^\w.+-]", "", email.split("@")[0])[:140] or "user"
+def unique_username(base):
+    base = re.sub(r"[^\w.+-]", "", base)[:140] or "user"
     name, suffix = base, 1
     while PlatformUser.objects.filter(username__iexact=name).exists():
         suffix += 1
@@ -18,11 +17,15 @@ def unique_username(email):
     return name
 
 
-def internal_auth_user(email, sub):
-    """Reuse one legacy Django account with the same email, otherwise create a password-less one."""
+def internal_auth_user(ad_username):
+    """A password-less Django account that only carries the session."""
     User = get_user_model()
-    legacy = list(User.objects.filter(email__iexact=email, platform_user__isnull=True)[:2])
-    user = legacy[0] if len(legacy) == 1 else User(username=f"google_{sub}"[:150], email=email)
+    base = f"ad_{ad_username}"[:140]
+    name, suffix = base, 1
+    while User.objects.filter(username=name).exists():
+        suffix += 1
+        name = f"{base}-{suffix}"
+    user = User(username=name)
     user.is_superuser = False  # every platform user is an ordinary user; no account carries extra rights
     user.set_unusable_password()
     user.save()
@@ -30,31 +33,20 @@ def internal_auth_user(email, sub):
 
 
 @transaction.atomic
-def resolve_google_user(claims):
-    """Create or map the platform user for verified Google claims; returns (PlatformUser, created).
+def resolve_ad_user(ad_username):
+    """Create or load the platform user for an AD account the AD service just accepted.
 
-    Any verified Google account (limited by GOOGLE_ALLOWED_DOMAINS when set) becomes an ordinary user
-    who can use every platform feature. A disabled account (is_active = False) cannot sign in.
+    Returns (PlatformUser, created). Any accepted AD account becomes an ordinary user who can use every
+    platform feature. A disabled account (is_active = False) cannot sign in.
     """
-    sub = str(claims.get("sub") or "")
-    email = str(claims.get("email") or "").strip().lower()
-    if not sub or not email or claims.get("email_verified") is not True:
-        raise GoogleAuthError("此 Google 帳號的信箱尚未驗證，無法登入。")
-    domains = settings.GOOGLE_ALLOWED_DOMAINS
-    if domains and email.rsplit("@", 1)[-1] not in domains:
-        raise GoogleAuthError("此信箱網域未獲准使用本平台。")
-
-    account = PlatformUser.objects.select_for_update().filter(google_sub=sub).first()
+    ad_username = ad_username.strip().lower()
+    account = PlatformUser.objects.select_for_update().filter(ad_username=ad_username).first()
     created = account is None
     if created:
-        if PlatformUser.objects.filter(email=email).exists():
-            raise GoogleAuthError("此信箱已綁定其他 Google 帳號，請聯絡系統管理者。")
-        account = PlatformUser(google_sub=sub, email=email, username=unique_username(email),
-                               auth_user=internal_auth_user(email, sub))
-    elif account.email != email and not PlatformUser.objects.filter(email=email).exists():
-        account.email = email  # Google sub is the stable key; keep the latest verified email.
-    if not account.is_active:
-        raise GoogleAuthError("此帳號已停用，請聯絡系統管理者。")
+        account = PlatformUser(ad_username=ad_username, username=unique_username(ad_username),
+                               auth_user=internal_auth_user(ad_username))
+    elif not account.is_active:
+        raise ADAuthError("此帳號已停用，請聯絡系統管理者。")
     account.last_login_at = timezone.now()
     account.save()
     return account, created

@@ -20,6 +20,7 @@ from django.contrib.auth.decorators import login_not_required
 from django.http import HttpResponse
 from django.urls import include, path
 from django.views.decorators.cache import cache_control
+from django.views.decorators.http import require_GET
 
 from apps.accounts import views as account_views
 
@@ -34,6 +35,7 @@ FAVICON_SVG = (
 
 
 @login_not_required
+@require_GET
 @cache_control(max_age=86400, public=True)
 def favicon(request):
     return HttpResponse(FAVICON_SVG, content_type="image/svg+xml")
@@ -41,7 +43,7 @@ def favicon(request):
 
 urlpatterns = [
     path("favicon.ico", favicon),
-    # Password login is retired: the site signs in only through Google. Django admin is not exposed.
+    # Password login is retired: the site signs in only through the AD verification API. Django admin is not exposed.
     path("accounts/login/", account_views.login_view, name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("accounts/", include("apps.accounts.urls")),

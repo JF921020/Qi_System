@@ -3,13 +3,24 @@
 {% block breadcrumb %}登入{% endblock %}
 {% block content %}
 <div class="editor">
-    <h1>登入</h1>
-    <p>一般使用不需帳號或登入，即可調整電流與電壓並即時查看效能計算。以 Google 帳號登入後即建立平台帳號，可使用所有功能：匯入、編輯及刪除 Rx IC／Charger IC 效率資料，以及管理歷史數據。</p>
+    <h1>以 AD 帳號登入</h1>
+    <p>一般使用不需帳號或登入，即可調整電流與電壓並即時查看效能計算。以公司 AD 帳號登入後即建立平台帳號，可使用所有功能：匯入、編輯及刪除 Rx IC／Charger IC 效率資料，以及管理歷史數據。</p>
     {% if error %}<p class="errorlist" role="alert">{{ error }}</p>{% endif %}
     {% if configured %}
-    <p><a class="button" href="{% url 'accounts:google-start' %}{% if next %}?next={{ next|urlencode }}{% endif %}">使用 Google 帳號登入</a></p>
+    <form method="post" action="{% url 'login' %}" class="ad-login" autocomplete="on" style="max-width: 360px;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="field"><label for="id_username">AD 帳號</label>
+            <input id="id_username" name="username" type="text" value="{{ username }}" maxlength="150"
+                   autocomplete="username" autocapitalize="none" spellcheck="false" required {% if not username %}autofocus{% endif %}></div>
+        <div class="field"><label for="id_password">密碼</label>
+            <input id="id_password" name="password" type="password" maxlength="256"
+                   autocomplete="current-password" required {% if username %}autofocus{% endif %}></div>
+        <p class="hint">輸入 AD 帳號即可，例如 joseph（也接受 MERRY\joseph 或 joseph@merry.com.tw）。</p>
+        <p class="actions"><button type="submit">登入</button></p>
+    </form>
     {% else %}
-    <p class="hint">系統尚未設定 Google OAuth 用戶端（GOOGLE_OAUTH_CLIENT_ID／GOOGLE_OAUTH_CLIENT_SECRET），暫時無法登入。</p>
+    <p class="hint">系統尚未設定 AD 驗證服務（AD_AUTH_URL／AD_AUTH_API_USER／AD_AUTH_API_PASSWORD），暫時無法登入。</p>
     {% endif %}
 </div>
 {% endblock %}

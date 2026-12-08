@@ -4,7 +4,7 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 
 from apps.prediction import service
-from apps.prediction.coil_defaults import FIXED_SETTINGS, MODELS, NOMINAL_INPUTS
+from apps.prediction.coil_defaults import DEFAULT_MODEL, FIXED_SETTINGS, MODELS, NOMINAL_INPUTS
 
 URL = "prediction:coil-efficiency"
 ACP212 = {"coilX": "31", "coilY": "43", "coilT": "0.5", "rxL": "18"}
@@ -87,6 +87,58 @@ class CoilEfficiencyViewTests(SimpleTestCase):
 
     def test_post_is_not_allowed(self):
         self.assertEqual(self.client.post(reverse(URL), ACP212).status_code, 405)
+
+    def test_selected_model_is_used_even_when_another_is_closer(self):
+        # ACP212 的名目值會被自動挑成 ACP212；指定 ACP925 時必須用 ACP925
+        data = self.client.get(reverse(URL), {**ACP212, "coil_model": "ACP925"}).json()
+        self.assertEqual(data["status"], "success")
+        self.assertEqual(data["coil_model"], "ACP925")
+        self.assertEqual([c["coil_model"] for c in data["selection"]["candidates"]], ["ACP925"])
+
+    def test_default_model_nominal_inputs(self):
+        values = {name: str(value) for name, value in nominal(DEFAULT_MODEL).items()}
+        data = self.client.get(reverse(URL), {**values, "coil_model": DEFAULT_MODEL}).json()
+        self.assertEqual(data["coil_model"], "ACP925")
+        self.assertEqual(data["selection"]["distance"], 0)
+        self.assertEqual(data["outside_ranges"], [])
+
+    def test_selected_model_predicts_with_its_locked_value_and_reports_it(self):
+        # BHC2504 鎖定 coilT=0.6；輸入 0.7 時仍輸出預測，改用 0.6 並回報
+        values = {name: str(value) for name, value in nominal("BHC2504").items()}
+        response = self.client.get(reverse(URL), {**values, "coilT": "0.7", "coil_model": "BHC2504"})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["coil_model"], "BHC2504")
+        self.assertIsNotNone(data["coil_predicted_efficiency_pct"])
+        self.assertEqual(data["fixed_overrides"], [{"field": "coilT", "input": 0.7, "used": 0.6}])
+
+    def test_selected_model_predicts_far_outside_its_ranges(self):
+        data = self.client.get(reverse(URL), {**PAGE_DEFAULTS, "coilX": "60", "coilY": "30", "coil_model": DEFAULT_MODEL}).json()
+        self.assertEqual(data["status"], "success")
+        self.assertIsNotNone(data["coil_predicted_efficiency_pct"])
+        self.assertIn("coilX", data["outside_ranges"])
+
+    def test_too_small_outer_size_reports_the_field_and_minimum(self):
+        # ACP925：內孔 32.8 + 2 × 13 匝 × 0.3 mm → 長 X外至少 40.6 mm
+        response = self.client.get(reverse(URL), {"coil_model": "ACP925", "coilX": "38.8", "coilY": "30",
+                                                  "coilT": "0.7", "rxL": "20"})
+        self.assertEqual(response.status_code, 422)
+        message = response.json()["message"]
+        self.assertIn("長 X外至少需 40.6 mm", message)
+        self.assertIn("目前為 38.8 mm", message)
+        self.assertNotIn("寬 Y外", message)
+
+    def test_geometry_problems_lists_each_incompatible_field(self):
+        _, _, defaults = service._load()
+        problems = service.geometry_problems("ACP925", {"coilX": 38.8, "coilY": 25, "coilT": 0.6, "rxL": 17},
+                                             defaults)
+        self.assertEqual([p.split("（")[0].split(" mm")[0] for p in problems],
+                         ["長 X外至少需 40.6", "寬 Y外至少需 28.6", "圓角固定為 12.8"])
+        self.assertEqual(service.geometry_problems("ACP925", {"coilX": 42.4, "coilY": 30}, defaults), [])
+
+    def test_unknown_model_is_rejected(self):
+        response = self.client.get(reverse(URL), {**ACP212, "coil_model": "XYZ"})
+        self.assertEqual(response.status_code, 400)
 
     def test_model_unavailable_returns_503(self):
         with mock.patch.object(service, "predict_coil_efficiency", side_effect=service.ModelUnavailable("x")), \

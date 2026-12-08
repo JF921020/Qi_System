@@ -17,6 +17,7 @@ function resetCurrentForSelectedICs() {
 }
 
 // 充電電流（容量 × C-rate）超出所選 IC 曲線的共同範圍時，夾回範圍邊界並同步 C-rate、電流欄位與充電功率。
+// 只用於套用電池公版速選；手動輸入超出範圍時改由 calculate() 停止計算並提示。
 // 回傳修正後的電流 (A)；不需修正或無法修正時回傳 null。
 function clampCurrentToICLimits() {
     const {min, max} = currentLimits(state);
@@ -93,19 +94,11 @@ function initEventListeners() {
         e.target.value = state.sysPower;
     });
 
-    // Commit on change so intermediate typing (e.g. "0." before "0.5") remains possible.
-    ['chargeCurrentA', 'chargeCurrentmA', 'batCapacity', 'batMaxC'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('change', () => {
-            const limited = clampCurrentToICLimits();
-            if (limited === null) return;
-            triggerCalc();
-            showCurrentClampHint(limited);
-        });
-    });
+    // 手動輸入的充電電流超出所選 IC 曲線共同範圍時不自動修正：calculate() 會停止計算並提示（系統規格書 F-07、操作手冊 2.2）。
+    // 只有套用「應用場景公版速選」時才把電流夾回範圍內（見下方 batScenarioSelect）。
 
     const NC_LAYER_THICKNESS = { '1L': 0.05, '2L': 0.08, '3L': 0.10, '5L': 0.15 };
-    const selects = ['batScenarioSelect', 'caseMaterial', 'rxIcSelect', 'chargerIcSelect', 'ncWrap', 'ncTPreset', 'magCoating', 'magGrade', 'susT', 'coilType'];
+    const selects = ['batScenarioSelect', 'caseMaterial', 'rxIcSelect', 'chargerIcSelect', 'ncWrap', 'ncTPreset', 'magCoating', 'magGrade', 'susT', 'coilType', 'coilModel'];
     selects.forEach(id => {
         const el = document.getElementById(id);
         if(el) el.addEventListener('change', e => {
@@ -128,6 +121,11 @@ function initEventListeners() {
                     state.ncT = NC_LAYER_THICKNESS[e.target.value];
                     if(ncTEl) { ncTEl.value = state.ncT; ncTEl.disabled = true; ncTEl.style.background = '#f1f5f9'; }
                 }
+            }
+            if(id === 'coilModel') {
+                // 選擇線圈型號：帶入該型號的長、寬、厚度、Ls 名目值，並改用該型號的模型預測線圈效率
+                applyCoilModelSelection(e.target.value);
+                syncUIInputs();
             }
             if(id === 'batScenarioSelect') {
                 const v = e.target.value;

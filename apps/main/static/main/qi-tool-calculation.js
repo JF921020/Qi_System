@@ -56,13 +56,38 @@ function currentLimitMessage({min, max}) {
     return `所選 IC 電流曲線共同範圍：${min}–${max} A（${min * 1000}–${max * 1000} mA）。`;
 }
 
+// 充電電流是否落在所選 IC 曲線共同範圍內（端點含浮點誤差容許）。
+function currentWithinLimits(current, limits) {
+    const tolerance = Number.EPSILON * Math.max(1, current, limits.min, Number.isFinite(limits.max) ? limits.max : 0) * 4;
+    return limits.min <= limits.max && current >= limits.min - tolerance && current <= limits.max + tolerance;
+}
+
+// 輸入框下方的紅字警示：電流超出所選 IC 共同範圍（或範圍無交集）時顯示，並將兩個電流欄位標成紅框。
+function currentWarningMessage(current, limits) {
+    if (limits.min > limits.max) return '⚠ 所選 IC 的電流範圍沒有交集，請更換 IC。';
+    if (!Number.isFinite(current) || currentWithinLimits(current, limits)) return '';
+    const fmt = value => Number(value.toFixed(6));
+    const range = Number.isFinite(limits.max)
+        ? `${fmt(limits.min)}–${fmt(limits.max)} A（${fmt(limits.min * 1000)}–${fmt(limits.max * 1000)} mA）`
+        : `≥ ${fmt(limits.min)} A（${fmt(limits.min * 1000)} mA）`;
+    return `⚠ 輸入電流 ${fmt(current)} A（${fmt(current * 1000)} mA）超出所選 IC 共同範圍 ${range}，請調整。`;
+}
+
 function updateCurrentLimits() {
     const limits = currentLimits(state);
+    const current = state.batCapacity * state.batMaxC / 1000;
+    const warning = currentWarningMessage(current, limits);
     for (const [id, scale] of [['chargeCurrentA', 1], ['chargeCurrentmA', 1000]]) {
         const el = document.getElementById(id);
         if (!el) continue;
         el.min = limits.min * scale;
         el.max = Number.isFinite(limits.max) ? limits.max * scale : '';
+        el.ariaInvalid = warning ? 'true' : 'false';  // CSS 以 [aria-invalid="true"] 標紅框
+    }
+    const warningEl = document.getElementById('chargeCurrentWarning');
+    if (warningEl) {
+        warningEl.textContent = warning;
+        warningEl.hidden = !warning;
     }
     const hint = document.getElementById('chargeCurrentLimits');
     if (hint) hint.textContent = currentLimitMessage(limits);
@@ -81,8 +106,7 @@ function calculate(s, catalog = curveCatalog) {
     const [chargerIcEff, chargerTip] = calculateEfficiency(s, 'charger', chargeCurrentA, catalog);
     const limits = currentLimits(s, catalog);
     // Allow only floating-point roundoff at inclusive curve endpoints.
-    const tolerance = Number.EPSILON * Math.max(1, chargeCurrentA, limits.min, Number.isFinite(limits.max) ? limits.max : 0) * 4;
-    if (limits.min > limits.max || chargeCurrentA < limits.min - tolerance || chargeCurrentA > limits.max + tolerance) {
+    if (!currentWithinLimits(chargeCurrentA, limits)) {
         throw new Error('充電電流超出允許範圍。' + currentLimitMessage(limits));
     }
     const isMetal = ['aluminum', 'zinc'].includes(s.caseMaterial);
@@ -108,8 +132,14 @@ function calculate(s, catalog = curveCatalog) {
 function clearCalculationResults() {
     window._advisorSnapshot = null;
     ['resTargetPower', 'resInPower', 'resTotalLoss',
-     'resCoilLoss', 'resICLoss', 'hudLoss', 'hudInPower']
+     'resCoilLoss', 'resICLoss', 'hudLoss', 'hudInPower',
+     'sysBadgeLarge', 'effBannerSummaryVal', 'hudSysEff']
         .forEach(id => setText(id, '—'));
+    // 計算失敗時總效率不保留上次數值，避免與已更新的線圈效率（模型預測另行更新）對不上
+    const sysB = document.getElementById('sysBadgeLarge');
+    if (sysB) sysB.style.background = '#1e293b';
+    const bannerVal = document.getElementById('effBannerSummaryVal');
+    if (bannerVal) bannerVal.style.color = '';
     ['qVal', 'rxACR'].forEach(id => { document.getElementById(id).value = ''; });
     ['advEffResult', 'advPwrResult', 'advSpaceResult'].forEach(id => {
         document.getElementById(id).textContent = '參數已變更，請重新反推。';
@@ -117,17 +147,49 @@ function clearCalculationResults() {
     renderDiagAdvice();
 }
 
+// 以指定的線圈效率(%)重算系統總效率、輸入功率與損耗；IC 效率沿用 calculate() 的結果。
+// 讓「系統總效率 = 線圈 × Rx IC × Charger IC」與畫面上顯示的三個效率一致。
+function applyCoilEfficiency(result, coilEffPct, source) {
+    const {rxIcEff, chargerIcEff, pOut} = result;
+    const sysEff = coilEffPct / 100 * rxIcEff / 100 * chargerIcEff / 100;
+    const pInTotal = sysEff > 0 ? pOut / sysEff : (pOut === 0 ? 0 : null);
+    const totalLoss = pInTotal === null ? null : pInTotal - pOut;
+    const coilLoss = pInTotal !== null && rxIcEff * chargerIcEff > 0
+        ? pInTotal - pOut / (rxIcEff / 100 * chargerIcEff / 100) : (pOut === 0 ? 0 : null);
+    return {
+        ...result, physicsCoilEff: result.physicsCoilEff ?? result.coilEff, coilEff: coilEffPct, coilEffSource: source,
+        sysEffPct: sysEff * 100, pInTotal, totalLoss, coilLoss,
+        icLoss: totalLoss !== null && coilLoss !== null ? totalLoss - coilLoss : null,
+        warnings: pInTotal === null ? ['效率為零，無法達成指定輸出功率。'] : [],
+    };
+}
+
+// 畫面上的線圈／Rx IC／Charger IC 效率只顯示到小數 1 位；總效率、輸入功率與損耗改以這三個「顯示值」重算，
+// 使使用者把畫面上三個效率相乘時能得到與「系統總效率」相同的數字（未四捨五入時常差 0.1 pp）。
+function alignToDisplayedEfficiencies(result) {
+    const shown = value => Number(formatEfficiency(value));
+    return applyCoilEfficiency({...result, rxIcEff: shown(result.rxIcEff), chargerIcEff: shown(result.chargerIcEff)},
+        shown(result.coilEff), result.coilEffSource || 'physics');
+}
+
+// 最後一次成功計算（物理公式版本），供線圈模型預測回來後重算總效率
+var lastCalculation = null;
+
 function triggerCalc() {
     if (typeof requestCoilModelEfficiency === 'function') requestCoilModelEfficiency(state);
     clearCalculationResults();
     updateCurrentLimits();
     const input = {...state};
     try {
-        const result = calculate(input);
+        let result = calculate(input);
+        lastCalculation = {result, input};
+        const modelEff = typeof currentCoilModelEfficiency === 'function' ? currentCoilModelEfficiency(input) : null;
+        if (modelEff !== null) result = applyCoilEfficiency(result, modelEff, 'model');
         renderCalculation(result, input);
         document.getElementById('effUpdateStatus').textContent = '';
         document.getElementById('calcStatus').textContent = result.warnings.join(' ');
     } catch (error) {
+        lastCalculation = null;
         clearCalculationResults();
         document.getElementById('effUpdateStatus').textContent = '尚未更新，顯示上次效率';
         document.getElementById('calcStatus').textContent = '計算失敗：' + error.message;
@@ -154,9 +216,11 @@ function rememberHistoryPrefill(result) {
 }
 
 function renderCalculation(result, input) {
+    const raw = result;  // state 保留未四捨五入的 IC 效率（顯示四捨五入不影響後續計算輸入）
+    result = alignToDisplayedEfficiencies(result);
     const {coilEff, sysEffPct, pOut, pInTotal, totalLoss, coilLoss,
         rxACR: acr} = result;
-    Object.assign(state, {rxIcEff: result.rxIcEff, chargerIcEff: result.chargerIcEff,
+    Object.assign(state, {rxIcEff: raw.rxIcEff, chargerIcEff: raw.chargerIcEff,
         qVal: result.qVal, rxACR: acr});
     document.getElementById('qVal').value = result.qVal;
     rememberHistoryPrefill(result);

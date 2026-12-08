@@ -8,6 +8,7 @@ from apps.accounts.permissions import can_manage_history
 from apps.history.catalog import history_catalog
 from apps.history.forms import HistoryRecordForm
 from apps.ICmanage.catalog import database_catalog
+from apps.prediction.coil_defaults import DEFAULT_MODEL, MODELS, NOMINAL_INPUTS, page_presets
 
 
 @require_GET
@@ -27,5 +28,9 @@ def index(request):
         "curves": curves, "ic_settings": settings, "history": history_catalog(user),
         # Signed-in platform users record the current calculation into the history database from a dialog on this page.
         "history_form": HistoryRecordForm(auto_id="hist_%s") if can_manage else None,
+        # 線圈型號選單：每個型號附四項名目值（None 表示該型號不使用此欄位），選擇後由前端帶入輸入欄位。
+        "coil_models": [{"name": model, **NOMINAL_INPUTS[model]} for model in MODELS],
+        "default_coil_model": DEFAULT_MODEL,
+        "coil_presets": {model: page_presets(model) for model in MODELS},
         "script_version": max(script.stat().st_mtime_ns for script in scripts),
     })

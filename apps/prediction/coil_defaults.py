@@ -7,6 +7,9 @@ None 表示該型號模型未使用此欄位，不送入（不是 0）。
 
 MODELS = ("ACP925", "ACP212", "ACP569", "ACP367", "BCP008", "BCP003", "BHC2504", "BHC2505")
 
+# 效能計算頁「線圈型號」選單的預設型號
+DEFAULT_MODEL = "ACP925"
+
 # 四項輸入（coilX, coilY, coilT, rxL）的模擬基準；用於挑選最接近的型號。
 NOMINAL_INPUTS = {
     "ACP925": {"coilX": 41.4, "coilY": 29.4, "coilT": 0.6, "rxL": 17.0},
@@ -44,6 +47,24 @@ _TABLE = {
     "k_used": (0.75,) * 8,
     "QTx": (21.35,) * 8,
 }
+
+# 型號預設值 → 效能計算頁參數（state 欄位）。選擇線圈型號時一併帶入；型號沒有值的欄位保留畫面原值。
+PAGE_PRESET_FIELDS = {
+    "coilR": "coilR",      # 圓角（繪圖用）
+    "k_used": "kVal",      # k 耦合係數
+    "shieldT": "ncT",      # 奈米晶厚度（疊層數改為自訂厚度）
+    "rxR": "rxR",          # DCR 基準值
+    "gapInput": "gapInput",
+    "freq": "freq",
+    "QTx": "qTx",
+}
+
+
+def page_presets(model):
+    """回傳選擇該型號時要帶入效能計算頁的預設參數 {state 欄位: 值}。"""
+    return {page: FIXED_SETTINGS[model][name] for name, page in PAGE_PRESET_FIELDS.items()
+            if name in FIXED_SETTINGS[model]}
+
 
 FIXED_SETTINGS = {
     model: {name: float(values[i]) for name, values in _TABLE.items() if values[i] is not None}

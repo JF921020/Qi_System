@@ -1,4 +1,4 @@
-"""以模型整合包推論線圈效率，並依四項輸入自動挑選最接近的線圈型號。
+"""以模型整合包推論線圈效率；使用者指定線圈型號時用該型號，未指定時依四項輸入自動挑選最接近的型號。
 
 只接受效能計算頁「線圈 & 隔磁片尺寸參數」中的長 X外、寬 Y外、線圈厚度 coilT、感值 Ls；
 其餘 22 項使用 coil_defaults.FIXED_SETTINGS（模型腳本鎖定的固定值以腳本的完整精度為準）。
@@ -95,27 +95,46 @@ def default_inputs(model):
     return dict(_load()[2][model])
 
 
+class ModelInputMismatch(ValueError):
+    """指定的型號把某個輸入鎖定為固定值，但使用者輸入的值不同。"""
+
+
+def _match(model, values, specs, strict=True):
+    """回傳 (距離, 實際送入的四項, 被固定值取代的欄位)。
+
+    strict=True（自動挑選）：輸入與該型號鎖定的固定值不符時丟出 ModelInputMismatch，該型號不列為候選。
+    strict=False（使用者指定型號）：改以固定值送入模型照樣預測，並在第三個回傳值列出
+    [{"field", "input", "used"}]，讓畫面提示該欄位未採用使用者輸入。
+    """
+    terms, sent, overridden = [], {}, []
+    for name in INPUT_FIELDS:
+        spec = specs[model][name]
+        if not spec["used"]:
+            continue
+        value = values[name]
+        if spec["fixed"] is not None:
+            if not _same(value, spec["fixed"]):
+                if strict:
+                    raise ModelInputMismatch(f"{model} 的 {name} 固定為 {spec['fixed']:g}")
+                overridden.append({"field": name, "input": value, "used": spec["fixed"]})
+            sent[name] = spec["fixed"]
+            terms.append(0.0)
+        else:
+            sent[name] = value
+            terms.append(((value - spec["nominal"]) / spec["half"]) ** 2)
+    return sum(terms) / len(terms), sent, overridden
+
+
 def rank_models(values):
     """回傳 [(距離, 型號, 實際送入的四項)]，由近到遠；不接受這組輸入的型號不列入。"""
     _, specs, _ = _load()
     ranked = []
     for order, model in enumerate(MODELS):
-        terms, sent = [], {}
-        for name in INPUT_FIELDS:
-            spec = specs[model][name]
-            if not spec["used"]:
-                continue
-            value = values[name]
-            if spec["fixed"] is not None:
-                if not _same(value, spec["fixed"]):
-                    break
-                sent[name] = spec["fixed"]
-                terms.append(0.0)
-            else:
-                sent[name] = value
-                terms.append(((value - spec["nominal"]) / spec["half"]) ** 2)
-        else:
-            ranked.append((sum(terms) / len(terms), order, model, sent))
+        try:
+            distance, sent, _ = _match(model, values, specs)
+        except ModelInputMismatch:
+            continue
+        ranked.append((distance, order, model, sent))
     ranked.sort()
     return [(distance, model, sent) for distance, _, model, sent in ranked]
 
@@ -137,21 +156,72 @@ def parse_inputs(raw):
     return values
 
 
-def predict_coil_efficiency(values):
-    """values 需含 INPUT_FIELDS；自動挑選型號後回傳整合包的推論結果 dict（另附 selection）。"""
-    gateway, _, defaults = _load()
-    ranked = rank_models(values)
-    if not ranked:
-        return {"status": "error", "message": "沒有任何線圈模型接受這組輸入"}
-    distance, model, sent = ranked[0]
+INPUT_LABELS = {"coilX": "長 X外", "coilY": "寬 Y外", "coilT": "線圈厚度 coilT", "rxL": "感值 Ls"}
+# ACP925 的推論引擎另外要求繞線空間：(外徑 − 內孔) ÷ 2 ≥ 匝數 × 線徑；其他型號只要求內孔小於外徑。
+WINDING_CHECK_MODELS = {"ACP925"}
+
+
+def geometry_problems(model, sent, defaults):
+    """四項輸入與該型號固定的內孔／圓角／繞線不相容時，回傳指出具體欄位與所需最小值的說明（list）。
+
+    只說明原因，不調整使用者尺寸或固定值（系統規格書：不相容時指出具體欄位）。
+    """
+    fixed = defaults[model]
+    winding = 0.0
+    if model in WINDING_CHECK_MODELS and "turns" in fixed and "wireD" in fixed:
+        winding = fixed["turns"] * fixed["wireD"]
+    problems = []
+    for name, inner_name in (("coilX", "coilX1"), ("coilY", "coilY1")):
+        if name not in sent or inner_name not in fixed:
+            continue
+        inner, value = fixed[inner_name], sent[name]
+        need = inner + 2 * winding
+        if value <= inner or value < need - 1e-9:
+            detail = f"內孔 {inner:g} mm" + (
+                f" + 2 × {fixed['turns']:g} 匝 × {fixed['wireD']:g} mm 繞線" if winding else "")
+            relation = "至少需" if winding else "需大於"
+            problems.append(f"{INPUT_LABELS[name]}{relation} {need:g} mm（{detail}），目前為 {value:g} mm")
+    if "coilR" in fixed and "coilX" in sent and "coilY" in sent:
+        limit = min(sent["coilX"], sent["coilY"]) / 2
+        if fixed["coilR"] > limit + 1e-9:
+            problems.append(f"圓角固定為 {fixed['coilR']:g} mm，長 X外與寬 Y外都需至少 {2 * fixed['coilR']:g} mm")
+    return problems
+
+
+def predict_coil_efficiency(values, model=None):
+    """values 需含 INPUT_FIELDS；model 為指定的線圈型號，None 時自動挑選最接近的型號。
+
+    回傳整合包的推論結果 dict（另附 selection）。指定型號時，輸入與該型號鎖定的固定值不符的欄位
+    改用固定值照樣預測，並列在 selection["fixed_overrides"]；超出規格／訓練範圍的數值也照樣預測，
+    由結果的 outside_* 欄位標示。
+    """
+    gateway, specs, defaults = _load()
+    overridden = []
+    if model is not None:
+        if model not in MODELS:
+            raise ValueError(f"不支援的線圈型號：{model}")
+        distance, sent, overridden = _match(model, values, specs, strict=False)
+        ranked = [(distance, model, sent)]
+    else:
+        ranked = rank_models(values)
+        if not ranked:
+            return {"status": "error", "message": "沒有任何線圈模型接受這組輸入"}
+        distance, model, sent = ranked[0]
     try:
         result = gateway.predict({"request_id": "qi-system-coil", "coil_model": model,
                                   "inputs": {**defaults[model], **sent}})
     except Exception as error:
         raise ModelUnavailable(f"線圈模型推論失敗：{error}") from error
+    if result.get("status") != "success":
+        problems = geometry_problems(model, sent, defaults)
+        if problems:
+            # 模型以尺寸不合理拒絕推算時，改成指出要調整的欄位與最小值
+            result["message"] = f"{model} 的線圈尺寸放不下固定的內孔與繞線：" + "；".join(problems)
+            result["geometry_problems"] = problems
     result["selection"] = {
         "coil_model": model, "distance": distance,
         "ignored_inputs": [name for name in INPUT_FIELDS if name not in sent],
+        "fixed_overrides": overridden,
         "candidates": [{"coil_model": m, "distance": d} for d, m, _ in ranked],
     }
     return result

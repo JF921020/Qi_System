@@ -134,27 +134,28 @@ dispatch('batCapacity', 'input', '1000');
 assert.match(elements.get('calcStatus').textContent, /充電電流超出允許範圍/);
 dispatch('batMaxC', 'input', '0.5');
 assert.equal(elements.get('calcStatus').textContent, '');
-for (const [id, value, expected] of [
-    ['chargeCurrentA', '2', 0.987], ['chargeCurrentmA', '1', 0.123],
-    ['batMaxC', '2', 0.987], ['batCapacity', '2000', 0.987],
-    ['chargeCurrentA', '0', 0.123],
+// 手動輸入超出 IC 曲線共同範圍時停止計算並提示，不自動修正（系統規格書 F-07）。
+for (const [id, value] of [
+    ['chargeCurrentA', '2'], ['chargeCurrentmA', '1'],
+    ['batMaxC', '2'], ['batCapacity', '2000'],
+    ['chargeCurrentA', '0'],
 ]) {
     dispatch(id, 'input', value);
-    assert.equal(loadContext.window._advisorSnapshot, null, 'out-of-range draft cannot calculate');
-    dispatch(id, 'change', value);
-    assert.equal(elements.get('chargeCurrentA').value, expected);
-    assert.equal(elements.get('chargeCurrentmA').value, expected * 1000);
-    assert.ok(Math.abs(loadContext.window._advisorSnapshot.chargeCurrentA - expected) < 1e-12);
-    assert.equal(elements.get('calcStatus').textContent, '');
-    assert.match(elements.get('chargeCurrentLimits').textContent, /已將超限電流修正/);
+    assert.equal(loadContext.window._advisorSnapshot, null, 'out-of-range input stops the calculation');
+    assert.match(elements.get('calcStatus').textContent, /充電電流超出允許範圍/);
+    assert.equal(elements.get(id).listeners.change, undefined, 'no automatic correction on commit');
+    assert.doesNotMatch(elements.get('chargeCurrentLimits').textContent, /已將超限電流修正/);
 }
+assert.equal(elements.get('chargeCurrentmA').value, 0, 'the out-of-range value is kept, not corrected');
+dispatch('chargeCurrentA', 'input', '0.5');
+assert.equal(elements.get('calcStatus').textContent, '');
+assert.ok(Math.abs(loadContext.window._advisorSnapshot.chargeCurrentA - 0.5) < 1e-12);
 vm.runInContext("curveCatalog.rx.disjoint = {axis: 'current', data: [[2,80],[3,90],[4,95]]};", loadContext);
 dispatch('rxIcSelect', 'change', 'disjoint');
 assert.match(elements.get('chargeCurrentLimits').textContent, /沒有交集/);
 assert.equal(loadContext.window._advisorSnapshot, null);
 dispatch('chargeCurrentA', 'input', '0.5');
-dispatch('chargeCurrentA', 'change', '0.5');
-assert.equal(loadContext.window._advisorSnapshot, null, 'no clamping to an invalid intersection');
+assert.equal(loadContext.window._advisorSnapshot, null, 'no calculation with an invalid intersection');
 dispatch('rxIcSelect', 'change', 'custom');
 assert.equal(elements.get('chargeCurrentA').min, 0.1);
 assert.equal(elements.get('chargeCurrentA').value, 0.1);

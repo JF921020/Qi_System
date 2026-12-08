@@ -28,14 +28,15 @@
                         <div class="grid-2">
                             <div class="form-group">
                                 <label for="chargeCurrentA">4. 充電電流 <span class="sub-note">(A)</span>:</label>
-                                <input type="number" min="0" id="chargeCurrentA" class="form-control" value="0.40" step="any" aria-describedby="chargeCurrentLimits">
+                                <input type="number" min="0" id="chargeCurrentA" class="form-control" value="0.40" step="any" aria-describedby="chargeCurrentWarning chargeCurrentLimits">
                             </div>
                             <div class="form-group">
                                 <label for="chargeCurrentmA">充電電流 <span class="sub-note">(mA)</span>:</label>
-                                <input type="number" min="0" id="chargeCurrentmA" class="form-control" value="400" step="any" aria-describedby="chargeCurrentLimits">
+                                <input type="number" min="0" id="chargeCurrentmA" class="form-control" value="400" step="any" aria-describedby="chargeCurrentWarning chargeCurrentLimits">
                             </div>
                         </div>
 
+                        <div id="chargeCurrentWarning" class="field-warning" role="alert" hidden></div>
                         <div id="chargeCurrentLimits" class="ic-tip" role="status"></div>
 
                         <!-- 5. 充電倍率 (C-rate)：已隱藏，仍由充電電流反推供計算使用 -->
@@ -135,6 +136,14 @@
                     <div class="pane-col-body">
                     <div class="card" style="border-left: 3px solid var(--eff-orange);">
                         <h5>📐 線圈外型幾何 (Coil Geometry)</h5>
+                        <div class="form-group">
+                            <label for="coilModel">線圈型號 <span class="sub-note">— 選擇後帶入該型號的長、寬、厚度與 Ls，並以對應模型預測線圈效率</span>:</label>
+                            <select id="coilModel" class="form-control">
+                                {% for coil in coil_models %}
+                                <option value="{{ coil.name }}" data-coil-x="{{ coil.coilX|default_if_none:'' }}" data-coil-y="{{ coil.coilY|default_if_none:'' }}" data-coil-t="{{ coil.coilT|default_if_none:'' }}" data-rx-l="{{ coil.rxL|default_if_none:'' }}"{% if coil.name == default_coil_model %} selected{% endif %}>{{ coil.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
                         <div style="display:flex; gap:4px; margin-bottom:8px;">
                             <button type="button" class="btn-preset" onclick="loadCoilPreset('sim')">⬭ 橢圓 32×25</button>
                             <button type="button" class="btn-preset" onclick="loadCoilPreset('rect')">▭ 矩形 20×32</button>

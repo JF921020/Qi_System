@@ -83,6 +83,7 @@ class CalculationTests(TestCase):
     def test_browser_calculation(self):
         subprocess.run(["node", str(JS_DIR / "calculation.cjs")], check=True)
         subprocess.run(["node", str(JS_DIR / "request_flow.cjs")], check=True)
+        subprocess.run(["node", str(JS_DIR / "coil_model_flow.cjs")], check=True)
 
     def test_no_calculation_api(self):
         self.assertEqual(self.client.get("/api/main/").status_code, 404)

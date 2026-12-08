@@ -12,13 +12,19 @@ OUTSIDE_KEYS = ("outside_configured_ranges", "outside_specification_ranges", "ou
 
 @require_GET
 def coil_efficiency(request):
-    """GET ?coilX=&coilY=&coilT=&rxL= → 自動挑選最接近型號後，模型預測的線圈效率（%）。"""
+    """GET ?coil_model=&coilX=&coilY=&coilT=&rxL= → 模型預測的線圈效率（%）。
+
+    coil_model 為使用者選擇的線圈型號；省略時依四項輸入自動挑選最接近的型號。
+    """
+    model = (request.GET.get("coil_model") or "").strip() or None
     try:
         values = service.parse_inputs(request.GET)
+        if model is not None and model not in service.MODELS:
+            raise ValueError(f"不支援的線圈型號：{model}")
     except ValueError as error:
         return JsonResponse({"status": "error", "message": str(error)}, status=400)
     try:
-        result = service.predict_coil_efficiency(values)
+        result = service.predict_coil_efficiency(values, model)
     except service.ModelUnavailable as error:
         logger.exception("coil model unavailable")
         return JsonResponse({"status": "error", "message": str(error)}, status=503)
@@ -37,6 +43,8 @@ def coil_efficiency(request):
         "coil_physics_efficiency_pct": result.get("coil_physics_efficiency_pct"),
         "coil_correction_pp": result.get("coil_correction_pp"),
         "outside_ranges": outside,
+        # 使用者輸入與型號固定值不符、改以固定值預測的欄位：[{"field", "input", "used"}]
+        "fixed_overrides": result["selection"].get("fixed_overrides", []),
         "warnings": result.get("warnings", []),
     })
 

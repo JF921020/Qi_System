@@ -26,6 +26,7 @@ let state = {
     batScenarioSelect: 'standard', batCapacity: 400, batVoltage: 3.70, batMaxC: 1.0, sysPower: 2.5,
     caseMaterial: 'pc_abs', rxIcSelect: 'custom', rxIcEff: 85, chargerIcSelect: 'custom', chargerIcEff: 92, // 初始化時改為下拉選單實際選到的型號
     coilX: 32.0, coilY: 25.0, coilW: 5.0, coilR: 10.0, coilT: 0.75, coilExitT: 1.15, coilType: 'dual copper wire',
+    coilModel: 'ACP925', // 線圈型號（決定線圈效率使用的模型）；初始化時套用該型號的四項名目值
     ncT: 0.10, ncTPreset: '3L', ncWrap: 'no', rxL: 14.70, rxR: 270, qVal: 30, rxACR: 320.0, freq: 100, qTx: 21.35, // qTx(Tx端Q值)已移除UI輸入,固定採用21.35內部假設值
     kVal: 0.68, rxCoilDist: 2.0, gapInput: 0.7, // gapInput(外殼肉厚)已移除UI設定，固定採用0.7mm內部預設值，僅供Z-Stack繪圖與磁力估算使用
     enableMagnet: true, magCount: 6, magW: 6, magT: 0.8, magCoating: 0.1, magGrade: 1.1, susT: 0.20, a1: 33

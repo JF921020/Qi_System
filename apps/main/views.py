@@ -9,6 +9,7 @@ from apps.history.catalog import history_catalog
 from apps.history.forms import HistoryRecordForm
 from apps.ICmanage.catalog import database_catalog
 from apps.prediction.coil_defaults import DEFAULT_MODEL, MODELS, NOMINAL_INPUTS, page_presets
+from apps.prediction.service import input_limits
 
 
 @require_GET
@@ -32,5 +33,7 @@ def index(request):
         "coil_models": [{"name": model, **NOMINAL_INPUTS[model]} for model in MODELS],
         "default_coil_model": DEFAULT_MODEL,
         "coil_presets": {model: page_presets(model) for model in MODELS},
+        # 線圈尺寸下限與型號鎖定的固定欄位：前端比照充電電流，超出時顯示紅字並停止計算。
+        "coil_limits": input_limits(),
         "script_version": max(script.stat().st_mtime_ns for script in scripts),
     })

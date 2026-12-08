@@ -70,24 +70,29 @@ def _load():
         if _state is None:
             _check_dependencies()
             try:
-                from .model_package.runtime.unified_models import Gateway
-                gateway = Gateway()
-                schemas = {model: gateway.describe(model) for model in MODELS}
+                gateway, specs, defaults = _read_schemas()
             except Exception as error:  # 套件缺漏或模型檔損壞
                 raise ModelUnavailable(f"線圈模型無法載入：{error}") from error
-            specs, defaults = {}, {}
-            for model, schema in schemas.items():
-                catalog = {field["name"]: field for field in schema["field_catalog"]}
-                specs[model] = {name: _field_spec(catalog.get(name, {}), NOMINAL_INPUTS[model][name])
-                                for name in INPUT_FIELDS}
-                # 草案值與腳本固定值一致；送出時採腳本的完整精度，避免浮點誤差被判為不符。
-                fixed = dict(FIXED_SETTINGS[model])
-                for name, field in catalog.items():
-                    if name in fixed and field.get("fixed_value") is not None:
-                        fixed[name] = field["fixed_value"]
-                defaults[model] = fixed
             _state = (gateway, specs, defaults)
     return _state
+
+
+def _read_schemas():
+    """讀取各型號 schema，回傳 (gateway, specs, defaults)。只讀 schema 不需要 xgboost。"""
+    from .model_package.runtime.unified_models import Gateway
+    gateway = Gateway()
+    specs, defaults = {}, {}
+    for model in MODELS:
+        catalog = {field["name"]: field for field in gateway.describe(model)["field_catalog"]}
+        specs[model] = {name: _field_spec(catalog.get(name, {}), NOMINAL_INPUTS[model][name])
+                        for name in INPUT_FIELDS}
+        # 草案值與腳本固定值一致；送出時採腳本的完整精度，避免浮點誤差被判為不符。
+        fixed = dict(FIXED_SETTINGS[model])
+        for name, field in catalog.items():
+            if name in fixed and field.get("fixed_value") is not None:
+                fixed[name] = field["fixed_value"]
+        defaults[model] = fixed
+    return gateway, specs, defaults
 
 
 def default_inputs(model):
@@ -186,6 +191,47 @@ def geometry_problems(model, sent, defaults):
         if fixed["coilR"] > limit + 1e-9:
             problems.append(f"圓角固定為 {fixed['coilR']:g} mm，長 X外與寬 Y外都需至少 {2 * fixed['coilR']:g} mm")
     return problems
+
+
+def input_limits():
+    """效能計算頁四項輸入的限制：{型號: {欄位: {"min", "min_inclusive", "reason"} 或 {"fixed"}}}。
+
+    min：模型會以尺寸不合理拒絕推算的下限（與 geometry_problems() 同一套規則）；
+    ACP925 需容納內孔 + 兩側繞線（含下限），其他型號只需大於內孔。
+    fixed：模型鎖定為固定值的欄位，畫面改成唯讀。推論套件缺少時仍讀 schema 取得固定欄位；
+    schema 也讀不到時只回傳 min。
+    """
+    try:
+        _, specs, defaults = _load()
+    except ModelUnavailable:
+        try:
+            _, specs, defaults = _read_schemas()
+        except Exception:
+            specs, defaults = None, FIXED_SETTINGS
+    limits = {}
+    for model in MODELS:
+        fixed = defaults[model]
+        winding = 0.0
+        if model in WINDING_CHECK_MODELS and "turns" in fixed and "wireD" in fixed:
+            winding = fixed["turns"] * fixed["wireD"]
+        fields = {}
+        for name, inner_name in (("coilX", "coilX1"), ("coilY", "coilY1")):
+            if inner_name not in fixed:
+                continue
+            inner = fixed[inner_name]
+            reason = f"內孔 {inner:g} mm" + (
+                f" + 2 × {fixed['turns']:g} 匝 × {fixed['wireD']:g} mm 繞線" if winding else "")
+            fields[name] = {"min": round(inner + 2 * winding, 9), "min_inclusive": bool(winding), "reason": reason}
+            if model in WINDING_CHECK_MODELS and "coilR" in fixed and 2 * fixed["coilR"] > fields[name]["min"]:
+                fields[name] = {"min": round(2 * fixed["coilR"], 9), "min_inclusive": True,
+                                "reason": f"圓角固定為 {fixed['coilR']:g} mm"}
+        if specs is not None:
+            for name in INPUT_FIELDS:
+                spec = specs[model][name]
+                if spec["used"] and spec["fixed"] is not None:
+                    fields[name] = {"fixed": spec["fixed"]}
+        limits[model] = fields
+    return limits
 
 
 def predict_coil_efficiency(values, model=None):

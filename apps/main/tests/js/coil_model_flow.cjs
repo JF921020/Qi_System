@@ -129,5 +129,51 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
     // 計算失敗（例如電流超出 IC 範圍）時，總效率不保留上次數值
     vm.runInContext("clearCalculationResults();", ctx);
     assert.equal(elements.get('sysBadgeLarge').innerText, '—');
-    console.log('PASS: coil model selection, model-based system efficiency, out-of-range output, physics fallback');
+    // 輸入限制（比照充電電流）：ACP925 的厚度固定為唯讀；長、寬低於下限時紅字、紅框、停止計算且不送出預測
+    elements.set('qi-coil-limits', {textContent: JSON.stringify({
+        ACP925: {coilX: {min: 40.6, min_inclusive: true, reason: '內孔 32.8 mm + 2 × 13 匝 × 0.3 mm 繞線'},
+                 coilY: {min: 28.6, min_inclusive: true, reason: '內孔 20.8 mm + 2 × 13 匝 × 0.3 mm 繞線'},
+                 coilT: {fixed: 0.6}},
+        ACP367: {coilX: {min: 17.82, min_inclusive: false, reason: '內孔 17.82 mm'}},
+    })});
+    ctx.fetch = fetchOk;
+    predicted = 84.6;
+    vm.runInContext("state.coilT = 0.75; applyCoilModelSelection('ACP925'); triggerCalc();", ctx);
+    await flush();
+    assert.equal(vm.runInContext('state.coilT', ctx), 0.6);
+    assert.equal(elements.get('coilT').readOnly, true);
+    assert.equal(elements.get('coilX').readOnly, false);
+    assert.match(elements.get('coilSizeLimits').textContent, /長 X外 ≥ 40\.6 mm.*線圈厚度 coilT固定為 0\.6/);
+    assert.equal(elements.get('coilSizeWarning').hidden, true);
+    assert.equal(elements.get('effBadgeLarge').innerText, '84.6%');
+
+    const before = requests.length;
+    vm.runInContext('state.coilX = 28; triggerCalc();', ctx);
+    await flush();
+    assert.equal(requests.length, before, 'no prediction request below the size limit');
+    assert.equal(elements.get('coilX').ariaInvalid, 'true');
+    assert.equal(elements.get('coilY').ariaInvalid, 'false');
+    assert.equal(elements.get('coilSizeWarning').hidden, false);
+    assert.match(elements.get('coilSizeWarning').textContent, /ACP925 的長 X外至少需 40\.6 mm（內孔 32\.8 mm.*），目前為 28 mm/);
+    assert.match(elements.get('calcStatus').textContent, /^計算失敗：線圈尺寸低於型號下限/);
+    assert.equal(elements.get('effBadgeLarge').innerText, '—');
+    assert.equal(elements.get('sysBadgeLarge').innerText, '—');
+
+    // 剛好等於下限（含）可計算；改回合法值後恢復預測
+    vm.runInContext('state.coilX = 40.6; state.coilY = 22; triggerCalc();', ctx);
+    await flush();
+    assert.equal(elements.get('coilX').ariaInvalid, 'false');
+    assert.equal(elements.get('coilY').ariaInvalid, 'true');
+    vm.runInContext('state.coilY = 29.4; triggerCalc();', ctx);
+    await flush();
+    assert.equal(requests.length, before + 1);
+    assert.equal(elements.get('coilSizeWarning').hidden, true);
+    assert.equal(elements.get('effBadgeLarge').innerText, '84.6%');
+
+    // 換到沒有固定厚度的型號：厚度恢復可編輯；不含下限的型號需大於內孔
+    vm.runInContext("applyCoilModelSelection('ACP367'); state.coilX = 17.82; triggerCalc();", ctx);
+    await flush();
+    assert.equal(elements.get('coilT').readOnly, false);
+    assert.match(elements.get('coilSizeWarning').textContent, /ACP367 的長 X外需大於 17\.82 mm/);
+    console.log('PASS: coil model selection, model-based system efficiency, out-of-range output, physics fallback, input limits');
 })().catch(error => { console.error(error); process.exit(1); });

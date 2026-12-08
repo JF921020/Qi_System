@@ -136,6 +136,30 @@ class CoilEfficiencyViewTests(SimpleTestCase):
                          ["長 X外至少需 40.6", "寬 Y外至少需 28.6", "圓角固定為 12.8"])
         self.assertEqual(service.geometry_problems("ACP925", {"coilX": 42.4, "coilY": 30}, defaults), [])
 
+    def test_input_limits_match_geometry_rules_and_locked_fields(self):
+        limits = service.input_limits()
+        self.assertEqual(set(limits), set(MODELS))
+        # ACP925：長、寬需容納內孔與兩側繞線（含下限），厚度鎖定 0.6
+        self.assertEqual(limits["ACP925"]["coilX"]["min"], 40.6)
+        self.assertEqual(limits["ACP925"]["coilY"]["min"], 28.6)
+        self.assertTrue(limits["ACP925"]["coilX"]["min_inclusive"])
+        self.assertEqual(limits["ACP925"]["coilT"], {"fixed": 0.6})
+        self.assertNotIn("rxL", limits["ACP925"])
+        # 其他型號只需大於內孔；鎖定的欄位以固定值取代下限
+        self.assertEqual(limits["ACP367"]["coilX"], {"min": 17.82, "min_inclusive": False, "reason": "內孔 17.82 mm"})
+        self.assertEqual(limits["ACP367"]["coilY"], {"fixed": 24.35})
+        self.assertNotIn("coilT", limits["ACP367"])  # ACP367 不使用厚度
+        # 下限值與模型實際拒絕的邊界一致
+        _, _, defaults = service._read_schemas()
+        self.assertEqual(service.geometry_problems("ACP925", {"coilX": 40.6, "coilY": 28.6}, defaults), [])
+        self.assertTrue(service.geometry_problems("ACP925", {"coilX": 40.5, "coilY": 28.6}, defaults))
+
+    def test_input_limits_without_inference_packages_still_lists_locked_fields(self):
+        with mock.patch.object(service, "_load", side_effect=service.ModelUnavailable("x")):
+            limits = service.input_limits()
+        self.assertEqual(limits["ACP925"]["coilT"], {"fixed": 0.6})
+        self.assertEqual(limits["ACP925"]["coilX"]["min"], 40.6)
+
     def test_unknown_model_is_rejected(self):
         response = self.client.get(reverse(URL), {**ACP212, "coil_model": "XYZ"})
         self.assertEqual(response.status_code, 400)

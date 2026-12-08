@@ -263,7 +263,7 @@
         .btn-calc:hover { background: var(--primary-hover); }
         .btn-preset { flex: 1; font-size: 0.72em; padding: 5px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 4px; cursor: pointer; font-weight: 700; }
         
-        .field-warning { color: #dc2626; font-size: 0.8em; font-weight: 700; margin-top: 4px; line-height: 1.4; }
+        .field-warning { color: #dc2626; font-size: 0.8em; font-weight: 700; margin-top: 4px; line-height: 1.4; white-space: pre-line; }
         .field-warning[hidden] { display: none; }
         .form-control[aria-invalid="true"] { border-color: #dc2626; box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15); }
         .ic-tip { font-size: 0.73em; color: #475569; margin-top: 5px; background: #f8fafc; padding: 6px; border-radius: 4px; border-left: 3px solid var(--primary); line-height: 1.4; }

@@ -33,6 +33,82 @@ function coilModelPresets(model) {
     } catch { return {}; }
 }
 
+// ─── 輸入限制（比照充電電流）：型號的尺寸下限與鎖定的固定欄位，由頁面上的 qi-coil-limits 提供 ───
+// {型號: {欄位: {min, min_inclusive, reason} 或 {fixed}}}。尺寸低於下限時欄位標紅框、下方顯示紅字，
+// calculate() 停止計算，也不送出模型預測；不自動修正使用者輸入（系統規格書：不相容時指出具體欄位）。
+function coilModelLimits(model) {
+    try {
+        const limits = JSON.parse(document.getElementById('qi-coil-limits')?.textContent || '{}');
+        return model && limits && typeof limits[model] === 'object' ? limits[model] : {};
+    } catch { return {}; }
+}
+
+function coilLimitNumber(value) {
+    return Number(Number(value).toFixed(6));
+}
+
+// 回傳 [{field, message}]：目前型號下低於尺寸下限的欄位（固定欄位不檢查）
+function coilInputProblems(s) {
+    const limits = coilModelLimits(s?.coilModel);
+    const problems = [];
+    for (const name of COIL_MODEL_FIELDS) {
+        const rule = limits[name];
+        if (!rule || rule.fixed !== undefined || !Number.isFinite(rule.min)) continue;
+        const value = Number(s[name]);
+        if (!Number.isFinite(value)) continue;
+        const tolerance = 1e-9 * Math.max(1, Math.abs(rule.min));
+        const ok = rule.min_inclusive ? value >= rule.min - tolerance : value > rule.min + tolerance;
+        if (ok) continue;
+        const relation = rule.min_inclusive ? '至少需' : '需大於';
+        problems.push({field: name, message: `${s.coilModel} 的${COIL_MODEL_LABELS[name]}${relation} ${coilLimitNumber(rule.min)} mm（${rule.reason}），目前為 ${coilLimitNumber(value)} mm`});
+    }
+    return problems;
+}
+
+// 供 calculate() 使用：有超出下限的欄位時回傳錯誤訊息，否則回傳空字串
+function coilInputProblemMessage(s) {
+    const problems = coilInputProblems(s);
+    return problems.length ? '線圈尺寸低於型號下限：' + problems.map(p => p.message).join('；') + '，請調整。' : '';
+}
+
+// 欄位下方的說明：此型號的尺寸下限與固定欄位
+function coilLimitHint(model) {
+    const limits = coilModelLimits(model);
+    const parts = [];
+    for (const name of COIL_MODEL_FIELDS) {
+        const rule = limits[name];
+        if (!rule) continue;
+        if (rule.fixed !== undefined) parts.push(`${COIL_MODEL_LABELS[name]}固定為 ${coilLimitNumber(rule.fixed)}`);
+        else if (Number.isFinite(rule.min)) parts.push(`${COIL_MODEL_LABELS[name]}${rule.min_inclusive ? ' ≥ ' : ' > '}${coilLimitNumber(rule.min)} mm`);
+    }
+    return parts.length ? `${model} 輸入限制：${parts.join('、')}` : '';
+}
+
+// 依目前型號更新四個欄位：固定欄位唯讀，低於下限的欄位標紅框並顯示紅字
+function updateCoilLimits(s = state) {
+    const limits = coilModelLimits(s?.coilModel);
+    const problems = coilInputProblems(s);
+    const invalid = new Set(problems.map(p => p.field));
+    for (const name of COIL_MODEL_FIELDS) {
+        const el = document.getElementById(name);
+        if (!el) continue;
+        const rule = limits[name] || {};
+        const fixed = rule.fixed !== undefined;
+        el.readOnly = fixed;
+        if (el.style) el.style.background = fixed ? '#f1f5f9' : '';
+        el.title = fixed ? `${s.coilModel} 的模型將此欄位固定為 ${coilLimitNumber(rule.fixed)}，不可修改` : '';
+        el.min = !fixed && Number.isFinite(rule.min) ? rule.min : 0;
+        el.ariaInvalid = invalid.has(name) ? 'true' : 'false';  // CSS 以 [aria-invalid="true"] 標紅框
+    }
+    const warningEl = document.getElementById('coilSizeWarning');
+    if (warningEl) {
+        warningEl.textContent = problems.map(p => `⚠ ${p.message}，請調整。`).join('\n');
+        warningEl.hidden = !problems.length;
+    }
+    const hint = document.getElementById('coilSizeLimits');
+    if (hint) hint.textContent = s?.coilModel ? coilLimitHint(s.coilModel) : '';
+}
+
 // 套用型號：記錄選擇，帶入四項名目值與該型號的預設參數；型號沒有值的欄位保留原值。
 function applyCoilModelSelection(model) {
     const nominal = coilModelNominal(model);
@@ -42,6 +118,10 @@ function applyCoilModelSelection(model) {
     Object.assign(state, nominal);
     for (const [name, value] of Object.entries(presets)) {
         if (typeof value === 'number' && Number.isFinite(value)) state[name] = value;
+    }
+    // 型號鎖定的欄位一律使用固定值（欄位為唯讀）
+    for (const [name, rule] of Object.entries(coilModelLimits(model))) {
+        if (COIL_MODEL_FIELDS.includes(name) && Number.isFinite(rule?.fixed)) state[name] = rule.fixed;
     }
     // 有輸入欄位的參數同步到畫面（四項與 ncT 由 syncUIInputs() 同步）
     if ('kVal' in presets) setValue('kVal', state.kVal);
@@ -125,6 +205,16 @@ function requestCoilModelEfficiency(s) {
         coilModelSeq++;
         clearTimeout(coilModelTimer);
         showCoilModelResult('—', '請先選擇線圈型號');
+        return;
+    }
+    const problem = coilInputProblemMessage(s);
+    if (problem) {
+        // 尺寸低於型號下限：模型必定拒絕推算，不送出請求（calculate() 同樣停止計算）
+        coilModelLastKey = null;
+        coilModelPrediction = null;
+        coilModelSeq++;
+        clearTimeout(coilModelTimer);
+        showCoilModelResult('—', problem);
         return;
     }
     if (key === coilModelLastKey) return;  // 只有電池或 IC 改變時不重新預測

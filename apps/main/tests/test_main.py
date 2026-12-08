@@ -58,10 +58,12 @@ class MainPageTests(TestCase):
         self.assertNotContains(response, "{%")
         for ic in response.context["ic_settings"]:
             self.assertContains(response, f'data-ic-name="{ic.name}"')
-        # 線圈尺寸下限與型號鎖定欄位（前端比照充電電流顯示紅字並停止計算）
+        # 線圈四項輸入的上下限（前端比照充電電流顯示紅字並停止計算）
         self.assertContains(response, 'id="qi-coil-limits"')
-        self.assertEqual(response.context["coil_limits"]["ACP925"]["coilT"], {"fixed": 0.6})
-        self.assertContains(response, 'id="coilSizeWarning"')
+        self.assertTrue(response.context["coil_limits"]["ACP925"]["coilT"]["fixed"])
+        for warning in ("coilSizeWarning", "rxLWarning"):
+            self.assertContains(response, f'id="{warning}"')
+        self.assertNotContains(response, "readonly")
 
     def test_stylesheets_are_cache_busted(self):
         # A stale cached qi-tool.css leaves new markup (e.g. the history table) unstyled.

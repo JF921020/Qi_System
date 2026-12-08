@@ -193,43 +193,88 @@ def geometry_problems(model, sent, defaults):
     return problems
 
 
-def input_limits():
-    """效能計算頁四項輸入的限制：{型號: {欄位: {"min", "min_inclusive", "reason"} 或 {"fixed"}}}。
+def _spec_ranges(gateway):
+    """各型號四項輸入的規格範圍 {型號: {欄位: (下限, 上限)}}；固定欄位上下限都等於固定值，不使用的欄位不列入。
 
-    min：模型會以尺寸不合理拒絕推算的下限（與 geometry_problems() 同一套規則）；
-    ACP925 需容納內孔 + 兩側繞線（含下限），其他型號只需大於內孔。
-    fixed：模型鎖定為固定值的欄位，畫面改成唯讀。推論套件缺少時仍讀 schema 取得固定欄位；
-    schema 也讀不到時只回傳 min。
+    範圍取 schema 的 lower/upper，沒有時用訓練範圍。ACP925 的 schema 只有訓練範圍，
+    改用模型判斷「超出規格」所用的範圍：外長／外寬公差與規格書感值 17 μH ±10%。
+    """
+    ranges = {}
+    for model in MODELS:
+        catalog = {field["name"]: field for field in gateway.describe(model)["field_catalog"]}
+        fields = {}
+        for name in INPUT_FIELDS:
+            field = catalog.get(name, {})
+            if not field.get("used_by_model"):
+                continue
+            if field.get("fixed_value") is not None:
+                fields[name] = (field["fixed_value"], field["fixed_value"])
+                continue
+            lower = field["lower"] if field.get("lower") is not None else field.get("training_min")
+            upper = field["upper"] if field.get("upper") is not None else field.get("training_max")
+            fields[name] = (lower, upper)
+        ranges[model] = fields
+    try:
+        from .model_package.runtime.acp925_legacy.models.acp925_v1 import engine
+        geometry = engine.get_schema()["geometry_research_bounds"]
+        acp925 = ranges["ACP925"]
+        for name, key in (("coilX", "outer_length_mm"), ("coilY", "outer_width_mm")):
+            if name in acp925 and acp925[name][0] != acp925[name][1]:
+                acp925[name] = (geometry[key]["lower"], geometry[key]["upper"])
+        if "rxL" in acp925:
+            acp925["rxL"] = tuple(engine._payload()["config"]["electrical_limits"]["L_uH"])
+    except Exception:  # 讀不到時沿用訓練範圍
+        pass
+    return ranges
+
+
+def input_limits():
+    """效能計算頁四項輸入的上下限：{型號: {欄位: {"min", "max", "min_inclusive", "fixed", "reason"}}}。
+
+    一律以上下限限制（不設唯讀）：
+    - 模型固定的欄位：上下限都等於固定值（fixed=True）。
+    - 其他欄位：型號規格範圍；下限再與幾何下限取較嚴者（模型會以尺寸不合理拒絕推算的邊界，
+      與 geometry_problems() 同一套規則：ACP925 需容納內孔 + 兩側繞線，其他型號只需大於內孔）。
+    schema 讀不到時只回傳幾何下限。
     """
     try:
-        _, specs, defaults = _load()
+        gateway, _, defaults = _load()
     except ModelUnavailable:
         try:
-            _, specs, defaults = _read_schemas()
+            gateway, _, defaults = _read_schemas()
         except Exception:
-            specs, defaults = None, FIXED_SETTINGS
+            gateway, defaults = None, FIXED_SETTINGS
+    ranges = _spec_ranges(gateway) if gateway is not None else {model: {} for model in MODELS}
     limits = {}
     for model in MODELS:
         fixed = defaults[model]
+        geometric = {}
         winding = 0.0
         if model in WINDING_CHECK_MODELS and "turns" in fixed and "wireD" in fixed:
             winding = fixed["turns"] * fixed["wireD"]
-        fields = {}
         for name, inner_name in (("coilX", "coilX1"), ("coilY", "coilY1")):
             if inner_name not in fixed:
                 continue
             inner = fixed[inner_name]
             reason = f"內孔 {inner:g} mm" + (
                 f" + 2 × {fixed['turns']:g} 匝 × {fixed['wireD']:g} mm 繞線" if winding else "")
-            fields[name] = {"min": round(inner + 2 * winding, 9), "min_inclusive": bool(winding), "reason": reason}
-            if model in WINDING_CHECK_MODELS and "coilR" in fixed and 2 * fixed["coilR"] > fields[name]["min"]:
-                fields[name] = {"min": round(2 * fixed["coilR"], 9), "min_inclusive": True,
-                                "reason": f"圓角固定為 {fixed['coilR']:g} mm"}
-        if specs is not None:
-            for name in INPUT_FIELDS:
-                spec = specs[model][name]
-                if spec["used"] and spec["fixed"] is not None:
-                    fields[name] = {"fixed": spec["fixed"]}
+            geometric[name] = (round(inner + 2 * winding, 9), bool(winding), reason)
+            if model in WINDING_CHECK_MODELS and "coilR" in fixed and 2 * fixed["coilR"] > geometric[name][0]:
+                geometric[name] = (round(2 * fixed["coilR"], 9), True, f"圓角固定為 {fixed['coilR']:g} mm")
+        fields = {}
+        for name in INPUT_FIELDS:
+            lower, upper = ranges[model].get(name, (None, None))
+            if lower is not None and lower == upper:
+                fields[name] = {"min": lower, "max": upper, "min_inclusive": True, "fixed": True,
+                                "reason": "模型固定值"}
+                continue
+            rule = {"min": lower, "max": upper, "min_inclusive": True, "fixed": False, "reason": "型號規格範圍"}
+            if name in geometric:
+                need, inclusive, reason = geometric[name]
+                if lower is None or need > lower or (need == lower and not inclusive):
+                    rule.update(min=need, min_inclusive=inclusive, reason=reason)
+            if rule["min"] is not None or rule["max"] is not None:
+                fields[name] = rule
         limits[model] = fields
     return limits
 

@@ -101,7 +101,7 @@ function calculate(s, catalog = curveCatalog) {
     }
     if (!['pc_abs', 'aluminum', 'zinc'].includes(s.caseMaterial)) throw new Error('caseMaterial 不支援此材質');
     if (!['yes', 'no'].includes(s.ncWrap)) throw new Error('ncWrap 必須是 yes 或 no');
-    // 線圈尺寸低於所選型號的下限時停止計算（比照充電電流超出 IC 範圍）
+    // 線圈四項參數超出所選型號的上下限時停止計算（比照充電電流超出 IC 範圍）
     const coilProblem = typeof coilInputProblemMessage === 'function' ? coilInputProblemMessage(s) : '';
     if (coilProblem) throw new Error(coilProblem);
     const chargeCurrentA = s.batCapacity / 1000 * s.batMaxC;

@@ -33,7 +33,7 @@ def index(request):
         "coil_models": [{"name": model, **NOMINAL_INPUTS[model]} for model in MODELS],
         "default_coil_model": DEFAULT_MODEL,
         "coil_presets": {model: page_presets(model) for model in MODELS},
-        # 線圈尺寸下限與型號鎖定的固定欄位：前端比照充電電流，超出時顯示紅字並停止計算。
+        # 線圈四項輸入的上下限（固定欄位上下限相同）：前端比照充電電流，超出時顯示紅字並停止計算。
         "coil_limits": input_limits(),
         "script_version": max(script.stat().st_mtime_ns for script in scripts),
     })

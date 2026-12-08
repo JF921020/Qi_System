@@ -153,11 +153,11 @@
                             <div class="form-group"><label for="coilX">長 X外 (mm):</label><input type="number" min="0" id="coilX" class="form-control" value="32.0" step="0.1" aria-describedby="coilSizeWarning coilSizeLimits"></div>
                             <div class="form-group"><label for="coilY">寬 Y外 (mm):</label><input type="number" min="0" id="coilY" class="form-control" value="25.0" step="0.1" aria-describedby="coilSizeWarning coilSizeLimits"></div>
                         </div>
-                        <div id="coilSizeWarning" class="field-warning" role="alert" hidden></div>
                         <div class="form-group">
                             <label for="coilT">線圈厚度 coilT (mm):</label>
-                            <input type="number" min="0" id="coilT" class="form-control" value="0.75" step="0.01" aria-describedby="coilSizeLimits">
+                            <input type="number" min="0" id="coilT" class="form-control" value="0.75" step="0.01" aria-describedby="coilSizeWarning coilSizeLimits">
                         </div>
+                        <div id="coilSizeWarning" class="field-warning" role="alert" hidden></div>
                         <div id="coilSizeLimits" class="ic-tip" role="status"></div>
                         <div class="form-group">
                             <label for="coilType">線圈 TYPE <span class="sub-note">— 繞線類型</span>:</label>
@@ -199,9 +199,11 @@
 
                         <div class="param-group-label">📥 輸入數值</div>
                         <div class="grid-2">
-                            <div class="form-group"><label for="rxL">感值 Ls (μH):</label><input type="number" min="0" id="rxL" class="form-control" value="14.70" step="0.01" aria-describedby="coilSizeLimits"></div>
+                            <div class="form-group"><label for="rxL">感值 Ls (μH):</label><input type="number" min="0" id="rxL" class="form-control" value="14.70" step="0.01" aria-describedby="rxLWarning rxLLimits"></div>
                             <div class="form-group"><label for="rxCoilDist">Rx線圈距離 (mm):</label><input type="number" min="0" id="rxCoilDist" class="form-control" value="2.0" step="0.05" disabled style="background:#f1f5f9;"></div>
                         </div>
+                        <div id="rxLWarning" class="field-warning" role="alert" hidden></div>
+                        <div id="rxLLimits" class="ic-tip" role="status"></div>
 
                         <div class="param-group-label">📊 量測數值</div>
                         <div class="grid-2">

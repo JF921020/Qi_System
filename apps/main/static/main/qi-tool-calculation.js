@@ -77,11 +77,15 @@ function updateCurrentLimits() {
     const limits = currentLimits(state);
     const current = state.batCapacity * state.batMaxC / 1000;
     const warning = currentWarningMessage(current, limits);
+    // 上下鍵微調：A 欄 ±0.1、mA 欄 ±1，保留更細的位數（如 0.532 → 0.632）。
+    // 瀏覽器有 min 時會以 min 為 step 起點並把值對齊，故不設 min/max，改以 value 屬性（defaultValue）＝目前電流當起點；
+    // 超出 IC 共同範圍時由 qi-tool-events.js 的 clampSteppedCurrent() 停在範圍邊界。
     for (const [id, scale] of [['chargeCurrentA', 1], ['chargeCurrentmA', 1000]]) {
         const el = document.getElementById(id);
         if (!el) continue;
-        el.min = limits.min * scale;
-        el.max = Number.isFinite(limits.max) ? limits.max * scale : '';
+        el.min = '';
+        el.max = '';
+        if (Number.isFinite(current)) el.defaultValue = String(Number((current * scale).toFixed(6)));
         el.ariaInvalid = warning ? 'true' : 'false';  // CSS 以 [aria-invalid="true"] 標紅框
     }
     const warningEl = document.getElementById('chargeCurrentWarning');

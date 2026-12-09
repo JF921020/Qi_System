@@ -97,10 +97,11 @@ for (const current of [0.123, 0.987, 0.5]) {
     assert.equal(elements.get('calcStatus').textContent, '');
     assert.ok(Math.abs(loadContext.window._advisorSnapshot.chargeCurrentA - current) < 1e-12);
 }
-assert.equal(elements.get('chargeCurrentA').min, 0.123);
-assert.equal(elements.get('chargeCurrentA').max, 0.987);
-assert.equal(elements.get('chargeCurrentmA').min, 123);
-assert.equal(elements.get('chargeCurrentmA').max, 987);
+// 不設 min/max（避免瀏覽器把微調值對齊 min），以 value 屬性＝目前電流當 step 起點。
+assert.equal(elements.get('chargeCurrentA').min, '');
+assert.equal(elements.get('chargeCurrentA').max, '');
+assert.equal(elements.get('chargeCurrentA').defaultValue, '0.5');
+assert.equal(elements.get('chargeCurrentmA').defaultValue, '500');
 for (const current of [0.1229, 0.9871]) {
     vm.runInContext(`state.batMaxC = ${current} * 1000 / state.batCapacity; triggerCalc();`, loadContext);
     assert.match(elements.get('calcStatus').textContent, /充電電流超出允許範圍/);
@@ -157,24 +158,47 @@ assert.equal(loadContext.window._advisorSnapshot, null);
 dispatch('chargeCurrentA', 'input', '0.5');
 assert.equal(loadContext.window._advisorSnapshot, null, 'no calculation with an invalid intersection');
 dispatch('rxIcSelect', 'change', 'custom');
-assert.equal(elements.get('chargeCurrentA').min, 0.1);
-assert.equal(elements.get('chargeCurrentA').value, 0.1);
-assert.equal(elements.get('chargeCurrentmA').value, 100);
-assert.equal(loadContext.window._advisorSnapshot.chargeCurrentA, 0.1);
+// 更換 IC 時填入預設 1.0 A，超出共同範圍則夾回上限。
+assert.equal(elements.get('chargeCurrentA').defaultValue, '0.987');
+assert.equal(elements.get('chargeCurrentA').value, 0.987);
+assert.equal(elements.get('chargeCurrentmA').value, 987);
+assert.equal(loadContext.window._advisorSnapshot.chargeCurrentA, 0.987);
 assert.equal(elements.get('calcStatus').textContent, '');
 dispatch('rxIcSelect', 'change', 'limit_test');
-assert.equal(elements.get('chargeCurrentA').value, 0.123);
+assert.equal(elements.get('chargeCurrentA').value, 0.987);
+// 先在 mA 輸入有後兩位的值，再微調 A 欄時保留後兩位；超出範圍（0.123–0.987 A）時停在邊界。
+const step = (id, value) => elements.get(id).listeners.input({target: {value}});  // 上下鍵：事件沒有 inputType
+const typed = (id, value) => elements.get(id).listeners.input({inputType: 'insertText', target: {value}});
+typed('chargeCurrentmA', '823');
+assert.equal(elements.get('chargeCurrentA').defaultValue, '0.823');
+step('chargeCurrentA', '0.923');
+assert.equal(elements.get('chargeCurrentmA').value, 923);
+step('chargeCurrentA', '1.023');
+assert.equal(elements.get('chargeCurrentA').value, 0.987, 'step above the maximum stops at the maximum');
+assert.equal(elements.get('chargeCurrentmA').value, 987);
+assert.equal(elements.get('calcStatus').textContent, '');
+step('chargeCurrentmA', '988');
+assert.equal(elements.get('chargeCurrentmA').value, 987);
+typed('chargeCurrentA', '0.223');
+step('chargeCurrentA', '0.123');
+assert.equal(elements.get('chargeCurrentmA').value, 123);
+step('chargeCurrentA', '0.023');
+assert.equal(elements.get('chargeCurrentA').value, 0.123, 'step below the minimum stops at the minimum');
+assert.equal(elements.get('chargeCurrentmA').value, 123);
+typed('chargeCurrentA', '1.2');
+assert.match(elements.get('calcStatus').textContent, /充電電流超出允許範圍/, 'typed out-of-range values are not corrected');
+assert.equal(elements.get('chargeCurrentmA').value, 1200);
 dispatch('chargeCurrentA', 'input', '0.8');
 vm.runInContext("curveCatalog.charger.higher_min = {axis: 'current', data: [[0.3,80],[0.5,90],[1,95]]};", loadContext);
 dispatch('chargerIcSelect', 'change', 'higher_min');
-assert.equal(elements.get('chargeCurrentA').value, 0.3);
-assert.equal(elements.get('chargeCurrentmA').value, 300);
-assert.equal(elements.get('batMaxC').value, 0.15);
-assert.equal(loadContext.window._advisorSnapshot.chargeCurrentA, 0.3);
+assert.equal(elements.get('chargeCurrentA').value, 1);
+assert.equal(elements.get('chargeCurrentmA').value, 1000);
+assert.equal(elements.get('batMaxC').value, 0.5);
+assert.equal(loadContext.window._advisorSnapshot.chargeCurrentA, 1);
 dispatch('rxIcSelect', 'change', 'custom');
 vm.runInContext("curveCatalog.chargerFixed.fixed_test = 90;", loadContext);
 dispatch('chargerIcSelect', 'change', 'fixed_test');
-assert.equal(elements.get('chargeCurrentA').value, 0.3, 'no known current range preserves current');
+assert.equal(elements.get('chargeCurrentA').value, 1, 'no known current range preserves current');
 assert.equal(elements.get('chargeCurrentA').max, '');
 assert.equal(elements.get('chargeCurrentmA').max, '');
 assert.match(elements.get('chargeCurrentLimits').textContent, /未提供/);
@@ -265,11 +289,12 @@ for (const [minimum, maximum] of [[0.5, 1], [0.1, 0.3]]) {
         remaining: {axis: 'current', data: [[minimum, 80], [(minimum + maximum) / 2, 90], [maximum, 95]]},
     }};
     const {page, pageElements} = initializePage(catalog);
+    const expected = Math.min(maximum, 1);  // 預設 1.0 A，超出範圍夾回上限
     assert.equal(pageElements.get('calcStatus').textContent, '');
-    assert.equal(pageElements.get('chargeCurrentA').value, minimum);
-    assert.equal(pageElements.get('chargeCurrentmA').value, minimum * 1000);
-    assert.ok(Math.abs(page.window._advisorSnapshot.chargeCurrentA - minimum) < 1e-12);
-    assert.ok(Math.abs(page.window._advisorSnapshot.pOut - 3.7 * minimum) < 1e-12);
+    assert.equal(pageElements.get('chargeCurrentA').value, expected);
+    assert.equal(pageElements.get('chargeCurrentmA').value, expected * 1000);
+    assert.ok(Math.abs(page.window._advisorSnapshot.chargeCurrentA - expected) < 1e-12);
+    assert.ok(Math.abs(page.window._advisorSnapshot.pOut - 3.7 * expected) < 1e-12);
     assert.ok(page.window._advisorSnapshot.coilEff > 0);
     assert.match(pageElements.get('effBadgeLarge').innerText, /^\d+\.\d%$/);
     assert.match(pageElements.get('hudCoilEff').innerText, /^\d+\.\d%$/);
@@ -294,8 +319,8 @@ const returnedPage = initializePage(selectionCatalog, selectionStorage);
 assert.equal(returnedPage.pageElements.get('rxIcSelect').value, 'rx_second');
 assert.equal(returnedPage.pageElements.get('chargerIcSelect').value, 'second');
 assert.equal(returnedPage.page.window._advisorSnapshot.rxIcEff, 95);
-assert.equal(returnedPage.page.window._advisorSnapshot.chargerIcEff, 90);
-assert.equal(returnedPage.page.window._advisorSnapshot.chargeCurrentA, 0.5);
+assert.equal(returnedPage.page.window._advisorSnapshot.chargerIcEff, 95);
+assert.equal(returnedPage.page.window._advisorSnapshot.chargeCurrentA, 1);
 delete selectionCatalog.charger.second;
 const afterDeletion = initializePage(selectionCatalog, selectionStorage);
 assert.equal(afterDeletion.pageElements.get('chargerIcSelect').value, 'first');

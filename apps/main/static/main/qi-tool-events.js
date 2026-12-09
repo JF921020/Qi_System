@@ -5,12 +5,18 @@ function syncChargingPower() {
     if (powerInput) powerInput.value = state.sysPower;
 }
 
-function resetCurrentForSelectedICs() {
+// 充電電流預設值 (A)：載入頁面或更換 IC 時填入；超出所選 IC 共同範圍時夾回範圍邊界。
+const DEFAULT_CHARGE_CURRENT_A = 1.0;
+
+// keepWithoutRange：所選 IC 未提供電流範圍時保留目前電流（更換 IC 時）；載入頁面時傳 false 一律填預設值。
+function resetCurrentForSelectedICs(keepWithoutRange = true) {
     let limits;
     try { limits = currentLimits(state); } catch { return; }
     const {min, max} = limits;
-    if (Number.isFinite(max) && min <= max && state.batCapacity > 0) {
-        state.batMaxC = min * 1000 / state.batCapacity;
+    if (keepWithoutRange && !Number.isFinite(max)) return;
+    if (min <= max && state.batCapacity > 0) {
+        const current = Math.max(min, Math.min(max, DEFAULT_CHARGE_CURRENT_A));
+        state.batMaxC = current * 1000 / state.batCapacity;
         syncChargingPower();
         syncUIInputs();
     }
@@ -31,6 +37,28 @@ function clampCurrentToICLimits() {
     setValue('batMaxC', state.batMaxC);
     syncChargingPower();
     return limited;
+}
+
+// 電流欄位上下鍵微調（A 欄 0.1、mA 欄 1）會超出所選 IC 共同範圍時，改停在範圍邊界（如 0.532 往下 → 0.5）。
+// 只處理上下鍵／微調箭頭（事件沒有 inputType 且剛好差一個間隔）；手動輸入超出範圍時不修正，交給 calculate() 提示。
+const CURRENT_STEPS = {chargeCurrentA: [0.1, 1], chargeCurrentmA: [1, 1000]};
+function clampSteppedCurrent(id, event, value) {
+    if (event.inputType || !Object.hasOwn(CURRENT_STEPS, id)) return value;
+    const [step, scale] = CURRENT_STEPS[id];
+    const previous = state.batCapacity * state.batMaxC / 1000 * scale;
+    if (!Number.isFinite(previous) || Math.abs(Math.abs(value - previous) - step) > step * 1e-6) return value;
+    let limits;
+    try { limits = currentLimits(state); } catch { return value; }
+    const low = Math.max(0, limits.min) * scale, high = limits.max * scale;
+    if (limits.min > limits.max) return value;
+    const tolerance = step * 1e-6;
+    let clamped = value;
+    if (value < low && previous >= low - tolerance) clamped = low;
+    else if (value > high && previous <= high + tolerance) clamped = high;
+    else if (value < 0) clamped = 0;
+    clamped = Number(clamped.toFixed(6));
+    if (clamped !== value) setValue(id, clamped);
+    return clamped;
 }
 
 function showCurrentClampHint(limited) {
@@ -55,14 +83,15 @@ function initEventListeners() {
         rememberICSelection(id);
         document.getElementById(field + 'Eff').disabled = state[field + 'Select'] !== 'custom';
     });
-    resetCurrentForSelectedICs();
+    resetCurrentForSelectedICs(false);
     const numInputs = ['batCapacity', 'batVoltage', 'batMaxC', 'sysPower', 'coilX', 'coilY', 'coilT', 'ncT', 'rxL', 'rxR', 'kVal', 'rxCoilDist', 'magCount', 'magW', 'magT', 'chargeCurrentmA', 'chargeCurrentA', 'targetChargeTimeHr', 'rxIcEff', 'chargerIcEff'];
     numInputs.forEach(id => {
         const el = document.getElementById(id);
         if(el) el.addEventListener('input', e => {
-            const val = parseFloat(e.target.value) || 0;
+            let val = parseFloat(e.target.value) || 0;
             
             if (id === 'chargeCurrentmA' || id === 'chargeCurrentA') {
+                val = clampSteppedCurrent(id, e, val);
                 const curmA = id === 'chargeCurrentA' ? val * 1000 : val;
                 setValue(id === 'chargeCurrentA' ? 'chargeCurrentmA' : 'chargeCurrentA', id === 'chargeCurrentA' ? curmA : val / 1000);
                 if (state.batCapacity > 0) {

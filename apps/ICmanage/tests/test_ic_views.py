@@ -61,6 +61,17 @@ class ICManagementTests(TestCase):
         self.assertNotContains(self.client.get(reverse("main:index")), "digDatabaseSave")
         self.assertEqual(ICSetting.objects.count(), before)
 
+    def test_sample_workbook_download_links(self):
+        from django.contrib.staticfiles import finders
+        from django.templatetags.static import static
+        for kind, filename in (("rx", "Rx_IC.xlsx"), ("charger", "Charger_IC.xlsx")):
+            url = static(f"ICmanage/samples/{filename}")
+            self.assertTrue(finders.find(f"ICmanage/samples/{filename}"), filename)
+            for route in ("ic-list", "ic-import"):
+                page = self.client.get(reverse("ICmanage:" + route, args=[kind]))
+                self.assertContains(page, f'href="{url}"')
+                self.assertContains(page, "下載範例資料")
+
     def test_fixed_efficiency_display_rounds_without_changing_stored_value(self):
         item = ICSetting.objects.get(code="cps4019")
         item.mode, item.efficiency, item.points = "fixed", 92.35, []

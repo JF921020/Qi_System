@@ -3,7 +3,7 @@
 {% block content %}
 <div class="heading"><div><p class="eyebrow">COMPONENT LIBRARY</p><h1>{{ title }} 管理</h1>
 <p>保存不同型號與量測條件，供效能計算直接查表。</p></div>
-{% if can_manage_ic %}<a class="button" href="{% url 'ICmanage:ic-import' kind %}">匯入效率資料</a>{% endif %}</div>
+{% if can_manage_ic %}<div class="heading-actions"><a class="button secondary-button" href="{% if kind == 'charger' %}{% static 'ICmanage/samples/Charger_IC.xlsx' %}{% else %}{% static 'ICmanage/samples/Rx_IC.xlsx' %}{% endif %}" download>下載範例資料</a> <a class="button" href="{% url 'ICmanage:ic-import' kind %}">匯入效率資料</a></div>{% endif %}</div>
 {% if not can_manage_ic %}<p class="hint">此頁可瀏覽 IC 資料；匯入、編輯及刪除需先以 AD 帳號登入。</p>{% endif %}
 <form id="ic-search" class="search" role="search" method="get">
     <label for="ic-query">即時搜尋 IC 資料</label><input id="ic-query" type="search" name="q" value="{{ query }}" maxlength="120" placeholder="名稱、型號、效率來源或條件" aria-controls="ic-table"><button type="reset">清除</button>

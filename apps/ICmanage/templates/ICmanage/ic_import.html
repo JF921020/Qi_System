@@ -4,6 +4,11 @@
 <p class="eyebrow">{{ title }} / IMPORT</p>
 <h1>匯入 {{ title }} 效率資料</h1>
 <p>CSV 自動使用檔名（不含副檔名），不需輸入名稱；XLSX 選檔後請選擇要匯入的工作表，以工作表名稱取得型號。設定名稱預設為「型號_電壓」，例如 MP2733_5V；按「下一步」後會先列出即將建立的設定，可在確認畫面修改型號（設定名稱會隨型號自動更新，不可直接修改），確認後才會儲存。</p>
+{% if kind == 'charger' %}{% static 'ICmanage/samples/Charger_IC.xlsx' as sample_url %}{% with sample_name='Charger_IC.xlsx' %}
+<p class="sample-download"><a class="button secondary-button" href="{{ sample_url }}" download="{{ sample_name }}">⬇ 下載範例資料（{{ sample_name }}）</a> <span class="hint">每個工作表為一顆 IC，可依此格式整理後匯入。</span></p>
+{% endwith %}{% else %}{% static 'ICmanage/samples/Rx_IC.xlsx' as sample_url %}{% with sample_name='Rx_IC.xlsx' %}
+<p class="sample-download"><a class="button secondary-button" href="{{ sample_url }}" download="{{ sample_name }}">⬇ 下載範例資料（{{ sample_name }}）</a> <span class="hint">每個工作表為一顆 IC，可依此格式整理後匯入。</span></p>
+{% endwith %}{% endif %}
 <form id="ic-import-form" class="editor" method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {{ form.non_field_errors }}

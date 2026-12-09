@@ -133,6 +133,8 @@ outputs/
 docs/
 *.csv
 *.xlsx
+# IC 管理頁提供下載的範例檔，需納入版本控制
+!apps/ICmanage/static/ICmanage/samples/*.xlsx
 _to_delete/
 backup/
 .qi-tasks-preview.py

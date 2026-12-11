@@ -1,196 +1,53 @@
 {
   "ACP925": {
-    "assumptions": {
-      "kind": "authorized_research_assumptions_not_datasheet_or_measurement",
-      "seed": 2026102103,
-      "nominal_L_uH": 17,
-      "nominal_ACR_mOhm": 445.05895925855395,
-      "nominal_lead_mm": 50,
-      "extra_ACR_fraction_base": 0.05,
-      "relative_L_coefficient": 2.0,
-      "relative_ACR_coefficient": 1.0,
-      "relative_lead_coefficient": 0.25,
-      "extra_ACR_fraction_bounds": [
+    "assumptions": [
+      {
+        "name": "k",
+        "value": 0.75,
+        "kind": "assumed_fixed_scenario",
+        "note": "與其他七款及 ACP925 legacy fixed_features 相同"
+      },
+      {
+        "name": "QTx",
+        "value": 21.35,
+        "kind": "assumed_fixed_scenario",
+        "note": "同上"
+      },
+      {
+        "name": "freq",
+        "value": 100.0,
+        "kind": "assumed_operating_frequency_kHz",
+        "note": "同上"
+      },
+      {
+        "name": "Q0",
+        "value": 24.0,
+        "kind": "spec_reference",
+        "note": "ACP925 SRX314301170K Rev O，100kHz/1V"
+      }
+    ],
+    "simulation_rules": {
+      "samples": 100,
+      "seed": 2026110407,
+      "k": 0.75,
+      "QTx": 21.35,
+      "frequency_kHz": 100.0,
+      "L_intrinsic_half_width_fraction": 0.01,
+      "ACR_intrinsic_half_width_fraction": 0.02,
+      "extra_loss_base": 0.05,
+      "extra_loss_bounds": [
         0.01,
         0.1
       ],
-      "noise_half_width_percentage_points": 0.003,
-      "extra_loss_rule": "rho=clip(0.05+2*(L/17-1)+(ACR/ACR0-1)+0.25*(leadL/50-1),0.01,0.10)",
-      "reference_rule": "ACR_ref=ACR*(1+rho); Q_ref=Qrx/(1+rho); eta_ref_clean=eff(k,QTx,Q_ref)",
-      "noisy_reference_rule": "eta_ref=eta_ref_clean+Uniform(-0.003,+0.003) percentage points",
-      "target_rule": "delta_eff_synthetic=eta_ref-formula_efficiency_percent",
-      "random_noise_not_predictable_from_features": true,
-      "parameters_fixed_before_evaluation": {
-        "n_estimators": 700,
-        "max_depth": 2,
-        "learning_rate": 0.03,
-        "subsample": 1.0,
-        "colsample_bytree": 1.0,
-        "min_child_weight": 1,
-        "reg_alpha": 0.0,
-        "reg_lambda": 1.0,
-        "random_state": 42
-      },
-      "hyperparameters_selected_on_previous_formula_surrogate_task_not_retuned_on_new_delta_LOO": true,
-      "extra_ACR_fraction_is_not_factory_tolerance": true,
-      "reference_is_not_measured_efficiency": true
+      "relative_L_coefficient": 2.0,
+      "relative_ACR_coefficient": 1.0,
+      "noise_half_width_pp": 0.003
     },
-    "geometry": {
-      "outer_length_mm": {
-        "value": 41.4,
-        "unit": "mm",
-        "value_kind": "derived_geometry_assumption",
-        "source": "A/B明示公差 + D/E Ref研究範圍",
-        "note": "假設兩側等邊距，外長=B-2D、外寬=A-2E；不可冒稱原圖明示的線圈外徑公差",
-        "variable": true,
-        "derived": true,
-        "lower": 40.7,
-        "upper": 42.1
-      },
-      "outer_width_mm": {
-        "value": 29.4,
-        "unit": "mm",
-        "value_kind": "derived_geometry_assumption",
-        "source": "A/B明示公差 + D/E Ref研究範圍",
-        "note": "假設兩側等邊距，外長=B-2D、外寬=A-2E；不可冒稱原圖明示的線圈外徑公差",
-        "variable": true,
-        "derived": true,
-        "lower": 28.7,
-        "upper": 30.1
-      },
-      "inner_length_mm": {
-        "value": 32.8,
-        "unit": "mm",
-        "value_kind": "spec_ref_plus_authorized_tolerance",
-        "source": "PDF第4頁K/L Ref；使用者指定ISO2768-1:1989表1 m級作研究假設",
-        "note": "不是原廠明示公差或已量測製程分布",
-        "variable": true,
-        "lower": 32.5,
-        "upper": 33.099999999999994
-      },
-      "inner_width_mm": {
-        "value": 20.8,
-        "unit": "mm",
-        "value_kind": "spec_ref_plus_authorized_tolerance",
-        "source": "PDF第4頁K/L Ref；使用者指定ISO2768-1:1989表1 m級作研究假設",
-        "note": "不是原廠明示公差或已量測製程分布",
-        "variable": true,
-        "lower": 20.6,
-        "upper": 21.0
-      },
-      "outer_radius_mm": {
-        "value": 12.8,
-        "unit": "mm",
-        "value_kind": "authorized_radius_research_assumption",
-        "source": "ACP925 PDF第4頁/圖面J=12.80 Ref；研究解讀為外圓角，±0.2非宣稱ISO半徑表標準",
-        "note": "不是實測；Ref範圍是研究設定",
-        "variable": true,
-        "lower": 12.600000000000001,
-        "upper": 13.0
-      },
-      "coil_thickness_mm": {
-        "value": 0.6,
-        "unit": "mm",
-        "value_kind": "fixed_reference_context",
-        "source": "C:\\Users\\phipp\\.codex\\.chatgpt-projects\\g-p-6abe0abbd0708191ae4ec54def5ebfcb\\outputs\\coil_efficiency_separated_v2\\data\\project_specs.json",
-        "note": "公差或圖面完整定義未核實者固定，不代表零公差",
-        "variable": false
-      },
-      "wire_diameter_mm": {
-        "value": 0.3,
-        "unit": "mm",
-        "value_kind": "fixed_reference_context",
-        "source": "C:\\Users\\phipp\\.codex\\.chatgpt-projects\\g-p-6abe0abbd0708191ae4ec54def5ebfcb\\outputs\\coil_efficiency_separated_v2\\data\\project_specs.json",
-        "note": "公差或圖面完整定義未核實者固定，不代表零公差",
-        "variable": false
-      },
-      "strand_count": {
-        "value": 1,
-        "unit": "count",
-        "value_kind": "fixed_reference_context",
-        "source": "C:\\Users\\phipp\\.codex\\.chatgpt-projects\\g-p-6abe0abbd0708191ae4ec54def5ebfcb\\outputs\\coil_efficiency_separated_v2\\data\\project_specs.json",
-        "note": "公差或圖面完整定義未核實者固定，不代表零公差",
-        "variable": false
-      },
-      "turns": {
-        "value": 13,
-        "unit": "count",
-        "value_kind": "fixed_reference_context",
-        "source": "C:\\Users\\phipp\\.codex\\.chatgpt-projects\\g-p-6abe0abbd0708191ae4ec54def5ebfcb\\outputs\\coil_efficiency_separated_v2\\data\\project_specs.json",
-        "note": "公差或圖面完整定義未核實者固定，不代表零公差",
-        "variable": false
-      },
-      "shield_length_mm": {
-        "value": 43.4,
-        "unit": "mm",
-        "value_kind": "datasheet_tolerance",
-        "source": "ACP925 PDF第4頁/圖面B=43.40±0.50",
-        "note": "不是實測；Ref範圍是研究設定",
-        "variable": true,
-        "lower": 42.9,
-        "upper": 43.9
-      },
-      "shield_width_mm": {
-        "value": 31.4,
-        "unit": "mm",
-        "value_kind": "datasheet_tolerance",
-        "source": "ACP925 PDF第4頁/圖面A=31.40±0.50",
-        "note": "不是實測；Ref範圍是研究設定",
-        "variable": true,
-        "lower": 30.9,
-        "upper": 31.9
-      },
-      "edge_long_mm": {
-        "value": 1,
-        "unit": "mm",
-        "value_kind": "authorized_ref_linear_tolerance",
-        "source": "ACP925 PDF第4頁/圖面D=1.00 Ref；研究映射為長向每側邊距",
-        "note": "不是實測；Ref範圍是研究設定",
-        "variable": true,
-        "lower": 0.9,
-        "upper": 1.1
-      },
-      "edge_short_mm": {
-        "value": 1,
-        "unit": "mm",
-        "value_kind": "authorized_ref_linear_tolerance",
-        "source": "ACP925 PDF第4頁/圖面E=1.00 Ref；研究映射為寬向每側邊距",
-        "note": "不是實測；Ref範圍是研究設定",
-        "variable": true,
-        "lower": 0.9,
-        "upper": 1.1
-      },
-      "inner_radius_mm": {
-        "value": 7.5,
-        "unit": "mm",
-        "value_kind": "authorized_radius_research_assumption",
-        "source": "ACP925 PDF第4頁/圖面M=7.50 Ref；研究解讀為內圓角，±0.2非宣稱ISO半徑表標準",
-        "note": "不是實測；Ref範圍是研究設定",
-        "variable": true,
-        "lower": 7.3,
-        "upper": 7.7
-      },
-      "lead_length_mm": {
-        "value": 50,
-        "unit": "mm",
-        "value_kind": "datasheet_tolerance",
-        "source": "ACP925 PDF第4頁/圖面F=50.00±2.00；以每根引線長度近似",
-        "note": "不是實測；Ref範圍是研究設定",
-        "variable": true,
-        "lower": 48,
-        "upper": 52
-      },
-      "stripped_length_mm": {
-        "value": 1.6,
-        "unit": "mm",
-        "value_kind": "datasheet_tolerance_context_only",
-        "source": "ACP925 PDF第4頁/圖面G=1.60±0.70；只保留幾何情境，尚未建立剝線/接點損耗模型",
-        "note": "不是實測；Ref範圍是研究設定",
-        "variable": true,
-        "lower": 0.9000000000000001,
-        "upper": 2.3
-      }
-    }
+    "limitations": [
+      "合成資料，不是實測效率",
+      "這是依其他七款流程新產生的 ACP925 候選模型，不是現行 acp925_v1 的驗證分數",
+      "面積用矩形近似（與其他七款相同），legacy 用圓角矩形"
+    ]
   },
   "ACP212": {
     "assumptions": [

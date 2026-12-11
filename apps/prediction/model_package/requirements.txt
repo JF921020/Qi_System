@@ -1,2 +1,6 @@
 numpy==2.3.5
 xgboost==3.4.1
+scikit-learn>=1.5
+openpyxl>=3.1
+# 選用：合成重訓時產生 report.html 圖表
+# matplotlib>=3.8

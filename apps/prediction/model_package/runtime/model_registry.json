@@ -2,9 +2,18 @@
   "schema_version": "coil-unified-v1",
   "models": {
     "ACP925": {
-      "active_model_id": "acp925-synthetic-delta-lqk-v1",
-      "kind": "embedded_acp925",
-      "binding": null
+      "active_model_id": "acp925-synthetic-delta-v1-f5bb48ec92f1",
+      "kind": "independent_delta",
+      "binding": {
+        "path": "model_store/ACP925/f5bb48ec92f1",
+        "files": {
+          "model.json": "15f6b5d2a64cb1724c2f28ed5b315483e0ed484b925ccfa7bb7a6747e2410d59",
+          "metadata.json": "524d0d0fc7b0ea855b5dc1ed36e007cbc1f3a42930e83c6f6b348c5f6633f167",
+          "profile.json": "deaf8fb6ff13f238efd26714211c0e7810846b205e8a70c80bb7a27548f71d39",
+          "metrics.json": "ab0dbbb96af9522872246a3403e373b818056959db6f4fcd45241a6006d325ff",
+          "prediction_input.example.json": "4b2d3db3d76510ceb4d3706097b72d9947b2a007b09c359ab5651b7ffc8cf385"
+        }
+      }
     },
     "ACP212": {
       "active_model_id": "acp212-synthetic-delta-v1-489b48c28838",

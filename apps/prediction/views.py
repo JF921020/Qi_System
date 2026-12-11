@@ -46,6 +46,8 @@ def coil_efficiency(request):
         # 使用者輸入與型號固定值不符、改以固定值預測的欄位：[{"field", "input", "used"}]
         "fixed_overrides": result["selection"].get("fixed_overrides", []),
         "warnings": result.get("warnings", []),
+        # A-04 精度聲明（留一驗證 MAE）；畫面直接顯示 accuracy.statement_zh
+        "accuracy": result.get("accuracy"),
     })
 
 

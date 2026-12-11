@@ -1,0 +1,180 @@
+{
+  "coil_model": "ACP925",
+  "version": "synthetic-delta-v1",
+  "source_kind": "derived_from_acp925_legacy_embedded_config",
+  "geometry": {
+    "coilX": {
+      "value": 41.4,
+      "lower": 40.7,
+      "upper": 42.1,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2） outer_length_mm",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": true,
+      "notes": ""
+    },
+    "coilY": {
+      "value": 29.4,
+      "lower": 28.7,
+      "upper": 30.1,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2） outer_width_mm",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": true,
+      "notes": ""
+    },
+    "coilX1": {
+      "value": 32.8,
+      "lower": 32.5,
+      "upper": 33.1,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2） inner_length_mm",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": true,
+      "notes": ""
+    },
+    "coilY1": {
+      "value": 20.8,
+      "lower": 20.6,
+      "upper": 21.0,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2） inner_width_mm",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": true,
+      "notes": ""
+    },
+    "coilR": {
+      "value": 12.8,
+      "lower": 12.6,
+      "upper": 13.0,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2） outer_radius_mm",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": true,
+      "notes": ""
+    },
+    "wireD": {
+      "value": 0.3,
+      "lower": null,
+      "upper": null,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2）",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": false,
+      "notes": ""
+    },
+    "strands": {
+      "value": 1.0,
+      "lower": null,
+      "upper": null,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2）",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": false,
+      "notes": ""
+    },
+    "turns": {
+      "value": 13.0,
+      "lower": null,
+      "upper": null,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2）",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": false,
+      "notes": ""
+    },
+    "coilT": {
+      "value": 0.6,
+      "lower": null,
+      "upper": null,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2）",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": false,
+      "notes": "legacy 固定 0.6，不抽樣"
+    },
+    "shieldX": {
+      "value": 43.4,
+      "lower": 42.9,
+      "upper": 43.9,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2） shield_length_mm",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": true,
+      "notes": ""
+    },
+    "shieldY": {
+      "value": 31.4,
+      "lower": 30.9,
+      "upper": 31.9,
+      "source": "ACP925 legacy acp925_v1 內嵌 config（ACP925-geometry-scenario-v2） shield_width_mm",
+      "raw": "",
+      "kind": "specification_or_reference",
+      "sample": true,
+      "notes": ""
+    }
+  },
+  "electrical": {
+    "L0_uH": 17.0,
+    "L_lower": 15.3,
+    "L_upper": 18.7,
+    "ACR0_mOhm": 445.05895925855407,
+    "ACR0_origin": "spec_Q24_derived_ACR (2πfL0/QRx0, same as legacy nominal 445.06)",
+    "ACR_lower": null,
+    "ACR_upper": null,
+    "Q_lower": null,
+    "Q_upper": null,
+    "DCR_nominal_mOhm": null,
+    "DCR_lower": null,
+    "DCR_upper": 450.0
+  },
+  "assumptions": [
+    {
+      "name": "k",
+      "value": 0.75,
+      "kind": "assumed_fixed_scenario",
+      "note": "與其他七款及 ACP925 legacy fixed_features 相同"
+    },
+    {
+      "name": "QTx",
+      "value": 21.35,
+      "kind": "assumed_fixed_scenario",
+      "note": "同上"
+    },
+    {
+      "name": "freq",
+      "value": 100.0,
+      "kind": "assumed_operating_frequency_kHz",
+      "note": "同上"
+    },
+    {
+      "name": "Q0",
+      "value": 24.0,
+      "kind": "spec_reference",
+      "note": "ACP925 SRX314301170K Rev O，100kHz/1V"
+    }
+  ],
+  "simulation": {
+    "samples": 100,
+    "seed": 2026110407,
+    "k": 0.75,
+    "QTx": 21.35,
+    "frequency_kHz": 100.0,
+    "L_intrinsic_half_width_fraction": 0.01,
+    "ACR_intrinsic_half_width_fraction": 0.02,
+    "extra_loss_base": 0.05,
+    "extra_loss_bounds": [
+      0.01,
+      0.1
+    ],
+    "relative_L_coefficient": 2.0,
+    "relative_ACR_coefficient": 1.0,
+    "noise_half_width_pp": 0.003
+  },
+  "limitations": [
+    "合成資料，不是實測效率",
+    "這是依其他七款流程新產生的 ACP925 候選模型，不是現行 acp925_v1 的驗證分數",
+    "面積用矩形近似（與其他七款相同），legacy 用圓角矩形"
+  ],
+  "source_fields": []
+}

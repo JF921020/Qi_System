@@ -1,79 +1,113 @@
 {
+  "note": "打包當下的快照；重訓或切換版本後，以 python train.py list 的結果為準。",
   "models": [
     {
       "coil_model": "ACP925",
-      "model_id": "acp925-synthetic-delta-lqk-v1",
-      "model_sha256": "0cfb1c070dc0394f0126dab4706dcc5794936f147a6532fbe5c6eb9ae269fb04",
+      "model_id": "acp925-synthetic-delta-v1-f5bb48ec92f1",
+      "version_folder": "runtime/model_store/ACP925/f5bb48ec92f1",
+      "model_sha256": "15f6b5d2a64cb1724c2f28ed5b315483e0ed484b925ccfa7bb7a6747e2410d59",
       "training_rows": 100,
       "data_kind": "synthetic_not_measured",
-      "actual_efficiency_validated": false,
-      "preprocessing_version": "acp925-original-rounded-area-26-v1"
+      "ai_mae_pp": 0.013059390019942895,
+      "ai_max_error_pp": 0.06954644859455072,
+      "formula_mae_pp": 0.25326356121143034,
+      "actual_efficiency_validated": false
     },
     {
       "coil_model": "ACP212",
       "model_id": "acp212-synthetic-delta-v1-489b48c28838",
+      "version_folder": "runtime/model_store/ACP212/489b48c28838",
       "model_sha256": "d47d0b08af38078e648736de03319cac45e95c87b6c02ac1b415a6a1932c4678",
       "training_rows": 100,
       "data_kind": "synthetic_not_measured",
-      "actual_efficiency_validated": false,
-      "preprocessing_version": "seven-coil-rectangular-proxy-v1"
+      "ai_mae_pp": 0.017796197802552597,
+      "ai_max_error_pp": 0.08413538038583113,
+      "formula_mae_pp": 0.26559575978761996,
+      "actual_efficiency_validated": false
     },
     {
       "coil_model": "ACP569",
       "model_id": "acp569-synthetic-delta-v1-57eb594750e5",
+      "version_folder": "runtime/model_store/ACP569/57eb594750e5",
       "model_sha256": "1b1041437810a6d5ad570fece93971d25c5a38e055ec5f7aa7719ba9f8c02b03",
       "training_rows": 100,
       "data_kind": "synthetic_not_measured",
-      "actual_efficiency_validated": false,
-      "preprocessing_version": "seven-coil-rectangular-proxy-v1"
+      "ai_mae_pp": 0.0144309384154694,
+      "ai_max_error_pp": 0.07268578474149479,
+      "formula_mae_pp": 0.26477603678748535,
+      "actual_efficiency_validated": false
     },
     {
       "coil_model": "ACP367",
       "model_id": "acp367-synthetic-delta-v1-d4376fc5653c",
+      "version_folder": "runtime/model_store/ACP367/d4376fc5653c",
       "model_sha256": "6d2e71c8d28abac9289c41e2f48c71407e930792a32df3382150c1040caf4adb",
       "training_rows": 100,
       "data_kind": "synthetic_not_measured",
-      "actual_efficiency_validated": false,
-      "preprocessing_version": "seven-coil-rectangular-proxy-v1"
+      "ai_mae_pp": 0.013121338282458907,
+      "ai_max_error_pp": 0.04975656403755124,
+      "formula_mae_pp": 0.2914659443503727,
+      "actual_efficiency_validated": false
     },
     {
       "coil_model": "BCP008",
       "model_id": "bcp008-synthetic-delta-v1-33ab6a80f48f",
+      "version_folder": "runtime/model_store/BCP008/33ab6a80f48f",
       "model_sha256": "438351c6465dfb1c6bc9dd6d9a6b6db45a4b3e5a8a978abe405e394f66f3fab3",
       "training_rows": 100,
       "data_kind": "synthetic_not_measured",
-      "actual_efficiency_validated": false,
-      "preprocessing_version": "seven-coil-rectangular-proxy-v1"
+      "ai_mae_pp": 0.011842003485270567,
+      "ai_max_error_pp": 0.04315877814765656,
+      "formula_mae_pp": 0.2479805032885139,
+      "actual_efficiency_validated": false
     },
     {
       "coil_model": "BCP003",
       "model_id": "bcp003-synthetic-delta-v1-324112fcdec4",
+      "version_folder": "runtime/model_store/BCP003/324112fcdec4",
       "model_sha256": "b03ee017a5d9b2cb48c9abeae8e501c622bf520c5c8b777180a32c672fff0732",
       "training_rows": 100,
       "data_kind": "synthetic_not_measured",
-      "actual_efficiency_validated": false,
-      "preprocessing_version": "seven-coil-rectangular-proxy-v1"
+      "ai_mae_pp": 0.008150631786677423,
+      "ai_max_error_pp": 0.026284019551084725,
+      "formula_mae_pp": 0.22891674179762944,
+      "actual_efficiency_validated": false
     },
     {
       "coil_model": "BHC2504",
       "model_id": "bhc2504-synthetic-delta-v1-94d183fd39a8",
+      "version_folder": "runtime/model_store/BHC2504/94d183fd39a8",
       "model_sha256": "8d0c560f4130a1bc8f73a598f681cec5a05aefa19d6311e656c45520fcdac2fc",
       "training_rows": 100,
       "data_kind": "synthetic_not_measured",
-      "actual_efficiency_validated": false,
-      "preprocessing_version": "seven-coil-rectangular-proxy-v1"
+      "ai_mae_pp": 0.014480504799238219,
+      "ai_max_error_pp": 0.084405493958144,
+      "formula_mae_pp": 0.26886199873420624,
+      "actual_efficiency_validated": false
     },
     {
       "coil_model": "BHC2505",
       "model_id": "bhc2505-synthetic-delta-v1-ab21f1dc032f",
+      "version_folder": "runtime/model_store/BHC2505/ab21f1dc032f",
       "model_sha256": "2c4809ab4de5a850476abea51c99e6f284b9635c94f3e6ea55a4a647fffec0c8",
       "training_rows": 100,
       "data_kind": "synthetic_not_measured",
-      "actual_efficiency_validated": false,
-      "preprocessing_version": "seven-coil-rectangular-proxy-v1"
+      "ai_mae_pp": 0.01973358466896272,
+      "ai_max_error_pp": 0.08828947046526991,
+      "formula_mae_pp": 0.1811191001472639,
+      "actual_efficiency_validated": false
     }
   ],
-  "entry_point": "predict.py",
+  "entry_points": {
+    "predict": "predict.py",
+    "train": "train.py"
+  },
   "request_schema": "coil-unified-v1",
-  "inference_only": true
+  "model_store_files": [
+    "model.json",
+    "metadata.json",
+    "profile.json",
+    "metrics.json",
+    "prediction_input.example.json"
+  ]
 }

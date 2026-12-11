@@ -5,8 +5,12 @@
       "sha256": "41c91494bebc288c48cc12eb748f1e6f6d41b682ad675428cc33141b427a56c1"
     },
     {
+      "path": "README.md",
+      "sha256": "790fd140d285dfa5cc639623a724c1a07731e83f3ed1c6111a9a4db47ff6caac"
+    },
+    {
       "path": "assumptions.json",
-      "sha256": "6867d3c49fbd1f07b720fc32d0f9857376e857612f3929c22ea1f09c5d411dfc"
+      "sha256": "106ee76712b8e8610b81ed543ac321bd2ca039bb380c960105c922a700b91e81"
     },
     {
       "path": "examples/ACP212_request.json",
@@ -22,7 +26,7 @@
     },
     {
       "path": "examples/ACP925_request.json",
-      "sha256": "dc82d4255822d489af19d19686ee616b53e798356356f49748c17f9244231e70"
+      "sha256": "33164e8df62d6f60a82f0766424caf9b21c8d1d63f709337d09d36aaf74099f2"
     },
     {
       "path": "examples/BCP003_request.json",
@@ -41,56 +45,36 @@
       "sha256": "2cf98498c098cea84c7a2f37d74b43cb22f106415a97d003a4d5069379c0d216"
     },
     {
+      "path": "examples/歷史資料訓練範本.xlsx",
+      "sha256": "4de15b03bffee7dd863d8906087ce560aaa6cb1fd45b11a496f3f5f06fbb7b38"
+    },
+    {
       "path": "model_info.json",
-      "sha256": "a38be37ebbee9b066155e8c0e4e2a547ef4bd86c58643d2adeac0d577d5aa1dd"
+      "sha256": "a2240996cfa6771081b3dbd987f4b2feeee061c71e84105d991a27b297e33634"
     },
     {
       "path": "predict.py",
       "sha256": "1e85f6e78de2234aaefc02df17b132d68141c7da0a0af9bfa713f1df27588348"
     },
     {
-      "path": "README.md",
-      "sha256": "b5c3fbcc31c5d9f6e63fa1ffc56d55be86c765fdc60abeaca1b0773928022be9"
-    },
-    {
       "path": "requirements.txt",
-      "sha256": "cd95e45060f45ab755826267bddb34847a153faee760731e9e16a36b9a46cc9e"
+      "sha256": "c37db15bcfa653d686b2c8a95c8ff8b1aeecf6f446067d3b486d99773693c4af"
     },
     {
       "path": "runtime/.gitignore",
-      "sha256": "6252093f8103b25bf77e3171bfc9952ba9c964480ae8f326dc9c4bb12e6aea28"
+      "sha256": "0dc97ec959c8eaba0dd296da7352a6c40a340c187f7075c3edfe479664820009"
     },
     {
       "path": "runtime/__init__.py",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "runtime/acp925_legacy/__init__.py",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
-      "path": "runtime/acp925_legacy/models/__init__.py",
-      "sha256": "11cdd79a966a5151b19770c2cd30e38d3212501f3e0241892a9b88e08a67c3a0"
-    },
-    {
-      "path": "runtime/acp925_legacy/models/acp925_v1/__init__.py",
-      "sha256": "e0e37b5c8b698e040842e6a3ed1e17df41fe9a4e9419df01a3151c0b7d026bda"
-    },
-    {
-      "path": "runtime/acp925_legacy/models/acp925_v1/engine.py",
-      "sha256": "aa9588e80539b590086c312e58e4f0afde6ece51f4b0fa3e2c569d17544c2990"
-    },
-    {
-      "path": "runtime/acp925_legacy/models/acp925_v1/example_inputs.json",
-      "sha256": "b81a3fe336a4353fa306698f10f2b74d21a0777404d8c4495a30194b3f74b56d"
-    },
-    {
-      "path": "runtime/acp925_legacy/service.py",
-      "sha256": "f2495160e94829ee534f22576adc031fffe0b02376537383cdf2278c0061075f"
-    },
-    {
       "path": "runtime/coil_models.py",
       "sha256": "8ca5808a46aee0418e219ff7c9cbf41e9b1df0bc92d12b3189d184d73149884b"
+    },
+    {
+      "path": "runtime/excel_training.py",
+      "sha256": "38d221a0c03d94f48b152f646650cc03b03c5cb621ade36a57dd9beda430903c"
     },
     {
       "path": "runtime/model_parameters.json",
@@ -98,7 +82,7 @@
     },
     {
       "path": "runtime/model_registry.json",
-      "sha256": "846c17cd825ba2e8438aa73b05393df05701ef95d70686adcd97420d6125ac26"
+      "sha256": "c173811b7eaeebd3aa6cc559129a46b882b05868398e4cacdf36d1068f69b689"
     },
     {
       "path": "runtime/model_store/ACP212/489b48c28838/metadata.json",
@@ -159,6 +143,26 @@
     {
       "path": "runtime/model_store/ACP569/57eb594750e5/profile.json",
       "sha256": "4dc79d428469fa7dea66365c881696788782cc5456b63b73ce0c7497579eabe6"
+    },
+    {
+      "path": "runtime/model_store/ACP925/f5bb48ec92f1/metadata.json",
+      "sha256": "524d0d0fc7b0ea855b5dc1ed36e007cbc1f3a42930e83c6f6b348c5f6633f167"
+    },
+    {
+      "path": "runtime/model_store/ACP925/f5bb48ec92f1/metrics.json",
+      "sha256": "ab0dbbb96af9522872246a3403e373b818056959db6f4fcd45241a6006d325ff"
+    },
+    {
+      "path": "runtime/model_store/ACP925/f5bb48ec92f1/model.json",
+      "sha256": "15f6b5d2a64cb1724c2f28ed5b315483e0ed484b925ccfa7bb7a6747e2410d59"
+    },
+    {
+      "path": "runtime/model_store/ACP925/f5bb48ec92f1/prediction_input.example.json",
+      "sha256": "4b2d3db3d76510ceb4d3706097b72d9947b2a007b09c359ab5651b7ffc8cf385"
+    },
+    {
+      "path": "runtime/model_store/ACP925/f5bb48ec92f1/profile.json",
+      "sha256": "deaf8fb6ff13f238efd26714211c0e7810846b205e8a70c80bb7a27548f71d39"
     },
     {
       "path": "runtime/model_store/BCP003/324112fcdec4/metadata.json",
@@ -253,6 +257,10 @@
       "sha256": "4dc79d428469fa7dea66365c881696788782cc5456b63b73ce0c7497579eabe6"
     },
     {
+      "path": "runtime/profiles/ACP925.json",
+      "sha256": "deaf8fb6ff13f238efd26714211c0e7810846b205e8a70c80bb7a27548f71d39"
+    },
+    {
       "path": "runtime/profiles/BCP003.json",
       "sha256": "63562a92a2f4d577aaca8d10f7e592e65a444361ea574e8c24b4955368a908c9"
     },
@@ -270,11 +278,23 @@
     },
     {
       "path": "runtime/registry.json",
-      "sha256": "e4f5d3c09bbb03fd973d294641127a8b5f39f1718faab1cdbaed1d0cdfdb11e1"
+      "sha256": "ca6da36729fff11fcfa3c661fc82df2a3705d9e71456212907c244f63486f86d"
     },
     {
       "path": "runtime/unified_models.py",
-      "sha256": "20e61d8a00ef20e7f48a2160f48634a98f6a96b73cf44af8cd149d32e5750358"
+      "sha256": "e9592f1b95040dcaa5a6c2a9792d4ee320e45a6f971976f13577a295989924f3"
+    },
+    {
+      "path": "tests/test_final.py",
+      "sha256": "00fa1ba1c663b5569c6873a3af8e877b7bedcf95f281991f6c3a4b97ace4e79c"
+    },
+    {
+      "path": "train.py",
+      "sha256": "2d1414ba7359b4142daa6c475abb7950cfc19c78034e5f299c2fbe87844735b0"
+    },
+    {
+      "path": "交接說明.md",
+      "sha256": "d390de4c11cc343dbfa4428266a50a0d2d2b9820038a5450b4a0e86b3479268f"
     }
   ]
 }

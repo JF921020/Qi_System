@@ -1,4 +1,8 @@
-"""One allowlisted schema and prediction entry for eight independent coil models."""
+"""One allowlisted schema and prediction entry for eight coil models, with MAE accuracy statements.
+
+Every model version uses the same model_store format. Versions come from either the
+synthetic generator (coil_models.py) or a historical Excel export (excel_training.py).
+"""
 import argparse
 import hashlib
 import json
@@ -39,8 +43,57 @@ CATALOG=[
  ('coil_area','模型面積特徵（定義見計算版本）','mm2'),('aspect_ratio','外形X/Y','dimensionless'),
  ('acr_dcr_ratio','ACR/DCR','dimensionless')]
 NAMES={n for n,_,_ in CATALOG}
-WARNINGS=['全部模型為模擬差值模型，尚未驗證實測效率。','缺值不補0；其他型號、版本或未訓練模型不替代。',
+MIN_EXCEL_ROWS=5
+COMMON_WARNINGS=['缺值不補0；其他型號、版本或未訓練模型不替代。',
  '共同欄位名稱不代表相同標稱值、公差或物理敏感度；原模型前處理與權重各自保留。']
+WARNINGS=['全部模型為模擬差值模型，尚未驗證實測效率。']+COMMON_WARNINGS
+# data_kind recorded in metadata.json/metrics.json -> model id label and prediction kind.
+KINDS={'synthetic_not_measured':('synthetic','synthetic_delta_correction','synthetic'),
+       'excel_reference':('excel','reference_delta_correction','excel_reference')}
+def model_id(coil,data_kind,fingerprint):
+    if data_kind not in KINDS:raise ValueError('Unsupported data kind: '+str(data_kind))
+    return coil.lower()+'-'+KINDS[data_kind][0]+'-delta-v1-'+fingerprint[:12]
+def kind_warnings(data_kind,metrics=None):
+    if data_kind=='excel_reference':
+        source=(metrics or {}).get('reference_source') or '未註明'
+        first=('此版本以歷史Excel的對照效率訓練（來源：'+source+'）；'+
+               ('對照效率標示為實測。' if (metrics or {}).get('measured_validation') is True else '對照效率未標示為實測，結果不代表實測效率。'))
+        return [first]+COMMON_WARNINGS
+    return list(WARNINGS)
+ACCURACY_KEYS=('mae_pp','rmse_pp','max_error_pp')
+def accuracy_block(metrics):
+    """A-04: the active version's own leave-one-out accuracy. Never a per-prediction error."""
+    kind=metrics.get('data_kind');n=metrics.get('n');folds=metrics.get('loo_folds')
+    if kind not in KINDS:raise ValueError('Unsupported metrics data kind')
+    if not isinstance(n,int) or isinstance(n,bool) or n<2 or folds!=n:raise ValueError('Invalid leave-one-out metrics')
+    measured=metrics.get('measured_validation')
+    if not isinstance(measured,bool) or (kind=='synthetic_not_measured' and measured):raise ValueError('Invalid measured_validation flag')
+    parts={}
+    for out,key in (('ai_corrected','xgboost_delta'),('formula_only','formula')):
+        row={}
+        for k in ACCURACY_KEYS:
+            v=metrics[key][k]
+            if isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) or v<0:raise ValueError('Invalid accuracy metric '+key+'.'+k)
+            row[k]=float(v)
+        parts[out]=row
+    ai=parts['ai_corrected'];formula=parts['formula_only']
+    figures='平均絕對誤差 MAE %.3f 百分點（pp），最大誤差 %.3f pp；只用物理公式時 MAE 為 %.3f pp。'%(ai['mae_pp'],ai['max_error_pp'],formula['mae_pp'])
+    tail='MAE 是模型整體的驗證成績，不是本次預測的誤差，也不是信賴區間。'
+    if kind=='synthetic_not_measured':
+        source='合成資料（理論公式加上假設的額外交流損耗與雜訊）'
+        statement=('精度聲明：AI 修正值以 %d 筆合成資料留一驗證（LOO），'%n+figures+
+                   '合成資料不是實測，本模型尚未以實測效率驗證，實際誤差可能大很多。'+tail)
+    else:
+        source=metrics.get('reference_source') or '未註明'
+        statement=('精度聲明：AI 修正值以 %d 筆歷史對照效率留一驗證（LOO），'%n+figures+'對照效率來源：'+source+'。'+
+                   ('對照效率為實測值。' if measured else '對照效率未標示為實測，分數只代表這批對照資料，不代表實測精度。'))
+        filled=metrics.get('filled_from_profile') or {}
+        if filled:
+            statement+='訓練資料缺少 '+'、'.join(sorted(filled))+'，已以規格名目值補入，可能影響準確度。'
+        statement+=tail
+    return {'metric':'mean_absolute_error','unit':'pp','validation_method':'leave_one_out','n':n,'loo_folds':folds,
+            'data_kind':kind,'reference_source':source,'measured_validation':measured,'per_prediction_error_available':False,
+            'ai_corrected':ai,'formula_only':formula,'statement_zh':statement}
 def strict_read(path):
     def pairs(items):
         d={}
@@ -80,25 +133,32 @@ class Gateway:
         if meta['coil_model']!=coil or p['coil_model']!=coil:raise ValueError('Registered coil identity mismatch')
         if meta['features']!=core.feature_names(p):raise ValueError('Feature order mismatch')
         fingerprint=hashlib.sha256((binding['files']['model.json']+binding['files']['profile.json']+binding['files']['metadata.json']).encode()).hexdigest()
-        if entry['active_model_id']!=coil.lower()+'-synthetic-delta-v1-'+fingerprint[:12]:raise ValueError('Active version identity mismatch')
+        if entry['active_model_id']!=model_id(coil,meta.get('data_kind'),fingerprint):raise ValueError('Active version identity mismatch')
         return folder
     def list_models(self):
         result=[]
         for coil,entry in self.registry()['models'].items():
-            status='ready' if coil=='ACP925' else 'untrained'
-            if coil!='ACP925' and entry['active_model_id']:
+            embedded=entry['kind']=='embedded_acp925'
+            status='ready' if embedded else 'untrained'
+            if not embedded and entry['active_model_id']:
                 try:status='ready' if self.bound_folder(coil) else 'model_integrity_error'
                 except (ValueError,OSError,KeyError):status='model_integrity_error'
             result.append({'coil_model':coil,'model_id':entry['active_model_id'],'model_status':status,'actual_efficiency_validated':False})
         return result
+    def accuracy(self,coil):
+        folder=self.bound_folder(coil)
+        if folder is None:return None
+        metrics=strict_read(folder/'metrics.json');meta=strict_read(folder/'metadata.json')
+        if metrics.get('coil_model')!=coil or metrics.get('data_kind')!=meta.get('data_kind'):raise ValueError('Metrics identity mismatch')
+        return accuracy_block(metrics)
     def describe(self,coil):
-        entry=self.entry(coil);ready=coil=='ACP925';model_id=entry['active_model_id'];example={};details={}
-        if coil=='ACP925':
+        entry=self.entry(coil);embedded=entry['kind']=='embedded_acp925';ready=embedded;model_id=entry['active_model_id'];example={};details={}
+        if embedded:
             acp = acp_backend()
             old=acp.describe();required={r['name'] for r in old['required_inputs']};used=required|{'Qrx','LQK_sim','coil_area','aspect_ratio'}
             details={r['name']:dict(r) for r in old['required_inputs']};example=old['example_inputs'];assumptions=old['warnings']
             preprocessing='acp925-original-rounded-area-26-v1'
-            model_sha=old['model_sha256']
+            model_sha=old['model_sha256'];accuracy=None;data_kind=None
         else:
             folder=self.bound_folder(coil)
             ready=folder is not None
@@ -125,6 +185,8 @@ class Gateway:
             else:model_sha=None
             assumptions=p['assumptions']+p['limitations']
             preprocessing='seven-coil-rectangular-proxy-v1'
+            accuracy=self.accuracy(coil) if ready else None
+            data_kind=strict_read(folder/'metadata.json')['data_kind'] if ready else None
         fields=[]
         for n,label,unit in CATALOG:
             status='derived' if n in used & DERIVED else ('required' if n in required else 'not_used_or_missing_source')
@@ -135,14 +197,14 @@ class Gateway:
           'model_status':'ready' if ready else 'untrained','field_catalog':fields,
           'required_inputs':[r for r in fields if r['required']],'derived_fields':[r['name'] for r in fields if r['status']=='derived'],
           'missing_source_or_unused_fields':[r['name'] for r in fields if not r['used_by_model']],
-          'example_inputs':example,'example_kind':'synthetic_not_measured' if example else None,
-          'preprocessing_version':preprocessing,'area_definition':'coilX*coilY-(4-pi)*coilR^2' if coil=='ACP925' else 'coilX*coilY',
-          'warnings':WARNINGS,'assumptions':assumptions,'actual_efficiency_validated':False}
+          'example_inputs':example,'example_kind':'synthetic_not_measured' if example else None,'data_kind':data_kind,
+          'preprocessing_version':preprocessing,'area_definition':'coilX*coilY-(4-pi)*coilR^2' if embedded else 'coilX*coilY',
+          'warnings':kind_warnings(data_kind,accuracy),'assumptions':assumptions,'accuracy':accuracy,'actual_efficiency_validated':False}
     def predict(self,data):
         base={'schema_version':SCHEMA,'status':'error','model_status':'invalid_request','request_id':None,'coil_model':None,
               'model_id':None,'model_version':None,'prediction_kind':'synthetic','actual_efficiency_validated':False,
               'coil_physics_efficiency_pct':None,'coil_correction_pp':None,'coil_predicted_efficiency_pct':None,
-              'coil_predicted_efficiency_ratio':None,'warnings':list(WARNINGS)}
+              'coil_predicted_efficiency_ratio':None,'accuracy':None,'warnings':list(WARNINGS)}
         def fail(code,message,**kwargs):return dict(base,model_status=code,message=message,**kwargs)
         if not isinstance(data,dict) or set(data)-{'request_id','coil_model','model_id','inputs'}:return fail('invalid_request','未知請求欄位。')
         rid=data.get('request_id')
@@ -152,7 +214,8 @@ class Gateway:
         except ValueError:return fail('unsupported_coil_model','未知型號，不選用預設模型。')
         try:schema=self.describe(coil)
         except (ValueError,OSError,KeyError):return fail('model_integrity_error','此型號模型或設定檢查失敗，沒有改用其他模型。')
-        base.update(model_id=schema['model_id'],model_version=schema['model_id'])
+        base.update(model_id=schema['model_id'],model_version=schema['model_id'],warnings=list(schema['warnings']))
+        if schema['data_kind'] in KINDS:base['prediction_kind']=KINDS[schema['data_kind']][2]
         if data.get('model_id') is not None and data['model_id']!=schema['model_id']:
             return fail('unsupported_model_version','指定版本不屬於此型號的已登錄模型。')
         values=data.get('inputs')
@@ -171,7 +234,7 @@ class Gateway:
                 if row['fixed_value'] is not None and not math.isclose(raw[row['name']],row['fixed_value'],rel_tol=0,abs_tol=1e-10):
                     return fail('invalid_input',row['name']+'與此模型固定情境不符，沒有自動改回預設。')
             ignored=[n for n,v in values.items() if v is not None and n in schema['missing_source_or_unused_fields']]
-            if coil=='ACP925':
+            if self.entry(coil)['kind']=='embedded_acp925':
                 acp = acp_backend()
                 result=acp.predict_request({'request_id':rid,'coil_model':coil,'model_id':acp.MODEL_VERSION,'inputs':raw})
                 # Check supplied derived observations separately; they never overwrite model preprocessing.
@@ -191,7 +254,7 @@ class Gateway:
             features={n:features[n] for n in core.feature_names(p)}
             result=core.predict(folder,{'coil_model':coil,'features':features})
             physics=result['formula_efficiency_percent'];delta=result['predicted_delta_pp'];pred=result['corrected_efficiency_percent']
-            return dict(base,status='success',model_status='synthetic_delta_correction',coil_physics_efficiency_pct=physics,
+            return dict(base,status='success',model_status=KINDS[schema['data_kind']][1],accuracy=schema['accuracy'],coil_physics_efficiency_pct=physics,
               coil_correction_pp=delta,coil_predicted_efficiency_pct=pred,coil_predicted_efficiency_ratio=pred/100,
               coil_physics_efficiency_ratio=physics/100,coil_correction_ratio=delta/100,
               model_input_snapshot=features,derived_features={n:features[n] for n in schema['derived_fields']},ignored_input_fields=ignored,
@@ -202,19 +265,29 @@ class Gateway:
         except (RuntimeError,ImportError,OSError):return fail('runtime_error','模型環境不可用；沒有改用其他模型。')
     def register_run(self,folder):
         folder=Path(folder).resolve();meta=strict_read(folder/'metadata.json');p=strict_read(folder/'profile.json');metrics=strict_read(folder/'metrics.json')
-        coil=meta['coil_model'];entry=self.entry(coil)
-        if coil=='ACP925' or entry['kind']!='independent_delta':raise ValueError('This importer cannot overwrite ACP925')
+        coil=meta['coil_model'];entry=self.entry(coil);kind=meta.get('data_kind')
+        if entry['kind']!='independent_delta':raise ValueError('This importer cannot overwrite an embedded model')
         if p['coil_model']!=coil or metrics['coil_model']!=coil or p['version']!=meta['version']:raise ValueError('Training identity mismatch')
-        if meta['data_kind']!='synthetic_not_measured' or metrics['n']!=100 or metrics['loo_folds']!=100:raise ValueError('Require completed independent 100-row synthetic LOO run')
+        if kind!=metrics.get('data_kind'):raise ValueError('Metadata and metrics disagree on data kind')
         if meta['features']!=core.feature_names(p) or not set(meta['features'])<=NAMES:raise ValueError('Unsupported feature schema')
-        for name,key in [('profile.json','profile_sha256'),('model.json','model_sha256'),('synthetic_data.json','data_sha256')]:
+        accuracy_block(metrics)
+        if kind=='synthetic_not_measured':
+            data_file,expected,minimum='synthetic_data.json',100,100
+        elif kind=='excel_reference':
+            data_file,expected,minimum='training_data.json',None,MIN_EXCEL_ROWS
+        else:raise ValueError('Unsupported data kind')
+        for name,key in [('profile.json','profile_sha256'),('model.json','model_sha256'),(data_file,'data_sha256')]:
             if core.sha(folder/name)!=meta[key]:raise ValueError('Training artifact hash mismatch: '+name)
-        rows=strict_read(folder/'synthetic_data.json');ids={r['sample_id'] for r in rows};folds=strict_read(folder/'loo_folds.json')
-        if len(rows)!=100 or len(ids)!=100 or len(folds)!=100:raise ValueError('Invalid row/fold count')
-        if any(r['coil_model']!=coil or r['measured_efficiency_percent'] is not None or r['data_kind']!='synthetic_not_measured' for r in rows):raise ValueError('Mixed coil/data origin')
-        if {f['test_id'] for f in folds}!=ids or any(len(f['train_ids'])!=99 or set(f['train_ids'])!=ids-{f['test_id']} for f in folds):raise ValueError('LOO leakage or incomplete folds')
+        rows=strict_read(folder/data_file);ids={r['sample_id'] for r in rows};folds=strict_read(folder/'loo_folds.json');n=len(rows)
+        if n<minimum or (expected is not None and n!=expected) or len(ids)!=n or len(folds)!=n or metrics['n']!=n or metrics['loo_folds']!=n:
+            raise ValueError('Invalid row/fold count')
+        if kind=='synthetic_not_measured':
+            if any(r['coil_model']!=coil or r['measured_efficiency_percent'] is not None or r['data_kind']!='synthetic_not_measured' for r in rows):raise ValueError('Mixed coil/data origin')
+        elif any(r['coil_model']!=coil or r['data_kind']!='excel_reference' for r in rows):raise ValueError('Mixed coil/data origin')
+        if {f['test_id'] for f in folds}!=ids or any(len(f['train_ids'])!=n-1 or set(f['train_ids'])!=ids-{f['test_id']} for f in folds):raise ValueError('LOO leakage or incomplete folds')
         fingerprint=hashlib.sha256((core.sha(folder/'model.json')+core.sha(folder/'profile.json')+core.sha(folder/'metadata.json')).encode()).hexdigest()
-        destination=self.root/'model_store'/coil/fingerprint
+        # Short version folder (same as the shipped versions) keeps Windows paths below MAX_PATH.
+        destination=self.root/'model_store'/coil/fingerprint[:12]
         destination.mkdir(parents=True,exist_ok=True)
         files={}
         for name in ['model.json','metadata.json','profile.json','metrics.json','prediction_input.example.json']:
@@ -224,8 +297,40 @@ class Gateway:
         # Verify load/prediction before making the new version active.
         payload=strict_read(folder/'prediction_input.example.json')
         core.predict(destination,payload)
-        registry=self.registry();registry['models'][coil].update(active_model_id=coil.lower()+'-synthetic-delta-v1-'+fingerprint[:12],
+        registry=self.registry();registry['models'][coil].update(active_model_id=model_id(coil,kind,fingerprint),
           binding={'path':destination.relative_to(self.root).as_posix(),'files':files})
+        atomic_write(self.root/'model_registry.json',registry)
+        return registry['models'][coil]['active_model_id']
+    def versions(self,coil):
+        """Every stored version of one coil (newest first), with its MAE; the active one is marked."""
+        entry=self.entry(coil);store=self.root/'model_store'/coil;rows=[]
+        for folder in sorted(store.iterdir() if store.is_dir() else [],key=lambda f:f.stat().st_mtime,reverse=True):
+            if not folder.is_dir():continue
+            try:
+                meta=strict_read(folder/'metadata.json');metrics=strict_read(folder/'metrics.json')
+                fingerprint=hashlib.sha256((core.sha(folder/'model.json')+core.sha(folder/'profile.json')+core.sha(folder/'metadata.json')).encode()).hexdigest()
+                mid=model_id(coil,meta['data_kind'],fingerprint);acc=accuracy_block(metrics)
+                rows.append({'version':folder.name,'model_id':mid,'active':mid==entry['active_model_id'],'data_kind':meta['data_kind'],
+                  'n':acc['n'],'reference_source':acc['reference_source'],'ai_mae_pp':acc['ai_corrected']['mae_pp'],'formula_mae_pp':acc['formula_only']['mae_pp']})
+            except (ValueError,OSError,KeyError) as error:
+                rows.append({'version':folder.name,'model_id':None,'active':False,'error':str(error)})
+        return rows
+    def activate(self,coil,version):
+        """Switch the active version to one already stored under model_store/<coil>/<version>."""
+        entry=self.entry(coil)
+        if entry['kind']!='independent_delta':raise ValueError('Only independent models can be switched')
+        if not isinstance(version,str) or not version or any(c not in '0123456789abcdef' for c in version):raise ValueError('Invalid version folder name')
+        folder=(self.root/'model_store'/coil/version).resolve()
+        if not folder.is_dir() or not folder.is_relative_to((self.root/'model_store'/coil).resolve()):raise ValueError('Version not found: '+version)
+        names=['model.json','metadata.json','profile.json','metrics.json','prediction_input.example.json']
+        files={name:core.sha(folder/name) for name in names}
+        meta=strict_read(folder/'metadata.json');p=strict_read(folder/'profile.json');metrics=strict_read(folder/'metrics.json')
+        if meta['coil_model']!=coil or p['coil_model']!=coil or metrics['coil_model']!=coil:raise ValueError('Coil identity mismatch')
+        if files['model.json']!=meta['model_sha256'] or files['profile.json']!=meta['profile_sha256']:raise ValueError('Stored version integrity failure')
+        accuracy_block(metrics);core.predict(folder,strict_read(folder/'prediction_input.example.json'))
+        fingerprint=hashlib.sha256((files['model.json']+files['profile.json']+files['metadata.json']).encode()).hexdigest()
+        registry=self.registry();registry['models'][coil].update(active_model_id=model_id(coil,meta['data_kind'],fingerprint),
+          binding={'path':folder.relative_to(self.root.resolve()).as_posix(),'files':files})
         atomic_write(self.root/'model_registry.json',registry)
         return registry['models'][coil]['active_model_id']
 
@@ -247,7 +352,7 @@ def main():
         if not args.run_id or any(c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_' for c in args.run_id):raise ValueError('Invalid run ID')
         coils=core.read(HERE/'registry.json')['coil_models'] if args.coil=='all' else [args.coil]
         for coil in coils:
-            if coil=='ACP925':raise ValueError('ACP925 existing model is preserved; this command trains only the seven independent candidates')
+            if gateway.entry(coil)['kind']!='independent_delta':raise ValueError(coil+' uses an embedded model; this command trains only independent candidates')
             core.profile(coil)
         result={'training':[]}
         for coil in coils:

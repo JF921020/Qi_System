@@ -192,7 +192,20 @@ function showCoilPhysicsFallback(reason) {
     showCoilModelResult(formatEfficiency(physics) + '% ⚠', `線圈模型無法預測，顯示物理公式估算值\n原因：${reason}`);
 }
 
+// 線圈效率下方顯示模型腳本輸出的 MAE（accuracy.ai_corrected.mae_pp）；正值綠、負值紅。
+// 傳入 null 時隱藏（模型未預測、退回物理公式，或該型號沒有 MAE 時不顯示）。
+function showCoilMae(mae) {
+    const note = document.getElementById('coilMaeNote');
+    if (!note) return;
+    const value = Number(mae);
+    const valid = mae !== null && mae !== undefined && Number.isFinite(value);
+    note.className = 'eff-mae' + (valid && value > 0 ? ' positive' : valid && value < 0 ? ' negative' : '');
+    note.textContent = valid ? `MAE ${value.toFixed(3)} pp` : '';
+    note.hidden = !valid;
+}
+
 function showCoilModelResult(text, title) {
+    showCoilMae(null);
     const badge = document.getElementById('effBadgeLarge');
     if (!badge) return;
     badge.innerText = text;
@@ -270,6 +283,7 @@ function requestCoilModelEfficiency(s) {
                 return;
             }
             showCoilModelResult(formatEfficiency(pct) + '%' + (outside.length || overrides.length ? ' ⚠' : ''), lines.join('\n'));
+            showCoilMae(data.accuracy?.ai_corrected?.mae_pp ?? null);
         } catch (error) {
             if (seq !== coilModelSeq) return;
             coilModelLastKey = null;

@@ -89,8 +89,10 @@ class CoilEfficiencyViewTests(SimpleTestCase):
         self.assertEqual(self.client.post(reverse(URL), ACP212).status_code, 405)
 
     def test_selected_model_is_used_even_when_another_is_closer(self):
-        # ACP212 的名目值會被自動挑成 ACP212；指定 ACP925 時必須用 ACP925
-        data = self.client.get(reverse(URL), {**ACP212, "coil_model": "ACP925"}).json()
+        # 厚度 0.5 時自動挑選不會選 ACP925（鎖定 0.6）；指定 ACP925 時必須用 ACP925
+        values = {"coilX": "41.4", "coilY": "29.4", "coilT": "0.5", "rxL": "18"}
+        self.assertNotEqual(self.client.get(reverse(URL), values).json()["coil_model"], "ACP925")
+        data = self.client.get(reverse(URL), {**values, "coil_model": "ACP925"}).json()
         self.assertEqual(data["status"], "success")
         self.assertEqual(data["coil_model"], "ACP925")
         self.assertEqual([c["coil_model"] for c in data["selection"]["candidates"]], ["ACP925"])
@@ -119,21 +121,21 @@ class CoilEfficiencyViewTests(SimpleTestCase):
         self.assertIn("coilX", data["outside_ranges"])
 
     def test_too_small_outer_size_reports_the_field_and_minimum(self):
-        # ACP925：內孔 32.8 + 2 × 13 匝 × 0.3 mm → 長 X外至少 40.6 mm
-        response = self.client.get(reverse(URL), {"coil_model": "ACP925", "coilX": "38.8", "coilY": "30",
+        # ACP925：內孔 32.8 mm → 長 X外需大於 32.8 mm
+        response = self.client.get(reverse(URL), {"coil_model": "ACP925", "coilX": "32", "coilY": "30",
                                                   "coilT": "0.7", "rxL": "20"})
         self.assertEqual(response.status_code, 422)
         message = response.json()["message"]
-        self.assertIn("長 X外至少需 40.6 mm", message)
-        self.assertIn("目前為 38.8 mm", message)
+        self.assertIn("長 X外需大於 32.8 mm", message)
+        self.assertIn("目前為 32 mm", message)
         self.assertNotIn("寬 Y外", message)
 
     def test_geometry_problems_lists_each_incompatible_field(self):
         _, _, defaults = service._load()
-        problems = service.geometry_problems("ACP925", {"coilX": 38.8, "coilY": 25, "coilT": 0.6, "rxL": 17},
+        problems = service.geometry_problems("ACP925", {"coilX": 32, "coilY": 20, "coilT": 0.6, "rxL": 17},
                                              defaults)
         self.assertEqual([p.split("（")[0].split(" mm")[0] for p in problems],
-                         ["長 X外至少需 40.6", "寬 Y外至少需 28.6", "圓角固定為 12.8"])
+                         ["長 X外需大於 32.8", "寬 Y外需大於 20.8", "圓角固定為 12.8"])
         self.assertEqual(service.geometry_problems("ACP925", {"coilX": 42.4, "coilY": 30}, defaults), [])
 
     def test_input_limits_bound_all_four_fields(self):
@@ -149,6 +151,16 @@ class CoilEfficiencyViewTests(SimpleTestCase):
         self.assertEqual(limits["ACP367"]["coilY"]["max"], 24.35)
         self.assertTrue(limits["ACP367"]["coilY"]["fixed"])
         self.assertNotIn("coilT", limits["ACP367"])  # ACP367 不使用厚度
+        # 上下限不帶浮點尾數（18.400000000000002 會讓瀏覽器 number 欄位按上鍵卡在 18.4）
+        self.assertEqual((limits["ACP569"]["coilY"]["min"], limits["ACP569"]["coilY"]["max"]), (18.4, 18.8))
+        self.assertEqual(limits["ACP569"]["coilT"]["min"], 0.7)
+        for model in MODELS:
+            for name, rule in limits[model].items():
+                for key in ("min", "max"):
+                    if rule[key] is None:
+                        continue
+                    with self.subTest(model=model, field=name, bound=key):
+                        self.assertEqual(rule[key], round(rule[key], 6))
         # 每個型號的名目值都在範圍內（選擇型號後不會一開始就是紅字）
         for model in MODELS:
             for name, rule in limits[model].items():
@@ -176,6 +188,48 @@ class CoilEfficiencyViewTests(SimpleTestCase):
             response = self.client.get(reverse(URL), ACP212)
         self.assertEqual(response.status_code, 503)
 
+
+
+class PredictionAccuracyTests(SimpleTestCase):
+    """A-04：模型最終版的預測結果自帶 accuracy（各型號啟用版本 metrics.json 的留一驗證 MAE）。"""
+
+    def test_every_model_prediction_carries_its_own_metrics(self):
+        import json
+
+        gateway, _, _ = service._load()
+        for model in MODELS:
+            with self.subTest(model=model):
+                result = service.predict_coil_efficiency(nominal(model), model)
+                self.assertEqual(result["status"], "success")
+                metrics = json.loads((gateway.bound_folder(model) / "metrics.json").read_text(encoding="utf-8"))
+                accuracy = result["accuracy"]
+                self.assertEqual(accuracy["n"], metrics["n"])
+                self.assertEqual(accuracy["ai_corrected"]["mae_pp"], metrics["xgboost_delta"]["mae_pp"])
+                self.assertEqual(accuracy["formula_only"]["mae_pp"], metrics["formula"]["mae_pp"])
+                self.assertTrue(accuracy["statement_zh"].startswith("精度聲明："))
+
+    def test_acp925_uses_the_final_model_version(self):
+        result = service.predict_coil_efficiency(nominal("ACP925"), "ACP925")
+        self.assertEqual(result["model_id"], "acp925-synthetic-delta-v1-f5bb48ec92f1")
+        self.assertEqual(result["accuracy"]["n"], 100)
+
+    def test_api_returns_accuracy(self):
+        values = {name: str(value) for name, value in nominal("ACP212").items()}
+        data = self.client.get(reverse(URL), {**values, "coil_model": "ACP212"}).json()
+        self.assertEqual(data["status"], "success")
+        self.assertIn("MAE", data["accuracy"]["statement_zh"])
+        self.assertGreater(data["accuracy"]["ai_corrected"]["mae_pp"], 0)
+
+    def test_prediction_without_accuracy_is_refused(self):
+        gateway, _, _ = service._load()
+        real = gateway.predict
+
+        def without_accuracy(request):
+            return {**real(request), "accuracy": None}
+
+        with mock.patch.object(gateway, "predict", side_effect=without_accuracy), \
+                self.assertRaisesMessage(service.ModelUnavailable, "精度聲明"):
+            service.predict_coil_efficiency(nominal("ACP212"), "ACP212")
 
 class DependencyCheckTests(SimpleTestCase):
     def test_missing_scikit_learn_is_reported_by_name(self):

@@ -1,4 +1,4 @@
-"""以模型整合包推論線圈效率；使用者指定線圈型號時用該型號，未指定時依四項輸入自動挑選最接近的型號。
+"""以模型最終版（apps/prediction/model_package）推論線圈效率；使用者指定線圈型號時用該型號，未指定時依四項輸入自動挑選最接近的型號。
 
 只接受效能計算頁「線圈 & 隔磁片尺寸參數」中的長 X外、寬 Y外、線圈厚度 coilT、感值 Ls；
 其餘 22 項使用 coil_defaults.FIXED_SETTINGS（模型腳本鎖定的固定值以腳本的完整精度為準）。
@@ -162,8 +162,9 @@ def parse_inputs(raw):
 
 
 INPUT_LABELS = {"coilX": "長 X外", "coilY": "寬 Y外", "coilT": "線圈厚度 coilT", "rxL": "感值 Ls"}
-# ACP925 的推論引擎另外要求繞線空間：(外徑 − 內孔) ÷ 2 ≥ 匝數 × 線徑；其他型號只要求內孔小於外徑。
-WINDING_CHECK_MODELS = {"ACP925"}
+# 另外要求繞線空間 (外徑 − 內孔) ÷ 2 ≥ 匝數 × 線徑 的型號。舊版內嵌 ACP925 引擎有此檢查；
+# 模型「最終版」的 ACP925 與其他七款同格式，只要求內孔小於外徑，所以目前沒有型號需要。
+WINDING_CHECK_MODELS = frozenset()
 
 
 def geometry_problems(model, sent, defaults):
@@ -196,8 +197,7 @@ def geometry_problems(model, sent, defaults):
 def _spec_ranges(gateway):
     """各型號四項輸入的規格範圍 {型號: {欄位: (下限, 上限)}}；固定欄位上下限都等於固定值，不使用的欄位不列入。
 
-    範圍取 schema 的 lower/upper，沒有時用訓練範圍。ACP925 的 schema 只有訓練範圍，
-    改用模型判斷「超出規格」所用的範圍：外長／外寬公差與規格書感值 17 μH ±10%。
+    範圍取 schema 的 lower/upper，沒有時用訓練範圍。
     """
     ranges = {}
     for model in MODELS:
@@ -214,18 +214,15 @@ def _spec_ranges(gateway):
             upper = field["upper"] if field.get("upper") is not None else field.get("training_max")
             fields[name] = (lower, upper)
         ranges[model] = fields
-    try:
-        from .model_package.runtime.acp925_legacy.models.acp925_v1 import engine
-        geometry = engine.get_schema()["geometry_research_bounds"]
-        acp925 = ranges["ACP925"]
-        for name, key in (("coilX", "outer_length_mm"), ("coilY", "outer_width_mm")):
-            if name in acp925 and acp925[name][0] != acp925[name][1]:
-                acp925[name] = (geometry[key]["lower"], geometry[key]["upper"])
-        if "rxL" in acp925:
-            acp925["rxL"] = tuple(engine._payload()["config"]["electrical_limits"]["L_uH"])
-    except Exception:  # 讀不到時沿用訓練範圍
-        pass
     return ranges
+
+
+def _limit_number(value):
+    """上下限四捨五入到 6 位小數（遠小於欄位的 step），去掉浮點運算尾數。"""
+    return None if value is None else round(float(value), LIMIT_DECIMALS)
+
+
+LIMIT_DECIMALS = 6
 
 
 def input_limits():
@@ -234,7 +231,7 @@ def input_limits():
     一律以上下限限制（不設唯讀）：
     - 模型固定的欄位：上下限都等於固定值（fixed=True）。
     - 其他欄位：型號規格範圍；下限再與幾何下限取較嚴者（模型會以尺寸不合理拒絕推算的邊界，
-      與 geometry_problems() 同一套規則：ACP925 需容納內孔 + 兩側繞線，其他型號只需大於內孔）。
+      與 geometry_problems() 同一套規則：外長／外寬需大於內孔）。
     schema 讀不到時只回傳幾何下限。
     """
     try:
@@ -258,12 +255,14 @@ def input_limits():
             inner = fixed[inner_name]
             reason = f"內孔 {inner:g} mm" + (
                 f" + 2 × {fixed['turns']:g} 匝 × {fixed['wireD']:g} mm 繞線" if winding else "")
-            geometric[name] = (round(inner + 2 * winding, 9), bool(winding), reason)
+            geometric[name] = (round(inner + 2 * winding, LIMIT_DECIMALS), bool(winding), reason)
             if model in WINDING_CHECK_MODELS and "coilR" in fixed and 2 * fixed["coilR"] > geometric[name][0]:
-                geometric[name] = (round(2 * fixed["coilR"], 9), True, f"圓角固定為 {fixed['coilR']:g} mm")
+                geometric[name] = (round(2 * fixed["coilR"], LIMIT_DECIMALS), True, f"圓角固定為 {fixed['coilR']:g} mm")
         fields = {}
         for name in INPUT_FIELDS:
-            lower, upper = ranges[model].get(name, (None, None))
+            # 規格範圍由腳本以浮點運算得出（例：18.6 − 0.2 = 18.400000000000002），先去掉尾數；
+            # 否則瀏覽器 number 欄位的 min 比畫面上的 18.4 略大，按上鍵會一直被拉回 18.4。
+            lower, upper = (_limit_number(v) for v in ranges[model].get(name, (None, None)))
             if lower is not None and lower == upper:
                 fields[name] = {"min": lower, "max": upper, "min_inclusive": True, "fixed": True,
                                 "reason": "模型固定值"}
@@ -282,7 +281,7 @@ def input_limits():
 def predict_coil_efficiency(values, model=None):
     """values 需含 INPUT_FIELDS；model 為指定的線圈型號，None 時自動挑選最接近的型號。
 
-    回傳整合包的推論結果 dict（另附 selection）。指定型號時，輸入與該型號鎖定的固定值不符的欄位
+    回傳模型的推論結果 dict（另附 selection）。指定型號時，輸入與該型號鎖定的固定值不符的欄位
     改用固定值照樣預測，並列在 selection["fixed_overrides"]；超出規格／訓練範圍的數值也照樣預測，
     由結果的 outside_* 欄位標示。
     """
@@ -309,6 +308,11 @@ def predict_coil_efficiency(values, model=None):
             # 模型以尺寸不合理拒絕推算時，改成指出要調整的欄位與最小值
             result["message"] = f"{model} 的線圈尺寸放不下固定的內孔與繞線：" + "；".join(problems)
             result["geometry_problems"] = problems
+    if result.get("status") == "success":
+        # A-04：模型最終版的預測結果自帶 accuracy（啟用版本 metrics.json 的留一驗證 MAE 與 statement_zh）；
+        # 沒有精度聲明時不回傳效率。
+        if not (result.get("accuracy") or {}).get("statement_zh"):
+            raise ModelUnavailable(f"{model} 的預測結果沒有精度聲明（accuracy）")
     result["selection"] = {
         "coil_model": model, "distance": distance,
         "ignored_inputs": [name for name in INPUT_FIELDS if name not in sent],

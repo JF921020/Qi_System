@@ -292,7 +292,7 @@
             grid-template-columns: repeat(4, 300px);
             gap: 12px;
             align-items: center;
-            padding: 16px 0;
+            padding: 16px 0 32px;  /* 下方多留空間給線圈效率下的 MAE */
             margin-top: 8px;
             background: #fff;
             border: 1px solid var(--border-color);
@@ -305,6 +305,11 @@
         .eff-top-banner.show { display: grid; animation: fadeIn 0.15s; }
         .eff-grid-cell { text-align: center; }
         .eff-box { width: 190px; margin: 0 auto; padding: 12px 10px; border-radius: 10px; color: #fff; background: #64748b; font-weight: 900; font-size: 1.5em; text-align: center; box-shadow: 0 3px 10px rgba(0,0,0,0.15); box-sizing: border-box; }
+        /* 線圈模型 MAE：絕對定位在標籤下方，不推動橫幅其他欄位；正值綠、負值紅 */
+        .eff-grid-cell:has(.eff-mae) { position: relative; }
+        .eff-mae { position: absolute; left: 0; right: 0; top: 100%; margin-top: 2px; font-size: 0.78em; font-weight: 700; text-align: center; color: #64748b; }
+        .eff-mae.positive { color: #16a34a; }
+        .eff-mae.negative { color: #dc2626; }
         .eff-label { color: #64748b; font-size: 0.78em; margin-top: 5px; text-align: center; font-weight: 700; }
         .eff-op { position: absolute; top: 40px; transform: translateX(-50%); font-size: 1.5em; color: #94a3b8; font-weight: bold; z-index: 2; }
         .sim-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.85em; }

@@ -1,2 +1,6 @@
 # Shell 腳本在 Linux 伺服器執行，固定使用 LF 換行
 *.sh text eol=lf
+
+# 線圈模型檔：model_registry.json 以檔案原始位元組的 SHA-256 驗證完整性，
+# git 不得轉換換行（否則 Linux 伺服器拉下來的位元組與登記的 SHA 不符，模型無法載入）
+apps/prediction/model_package/runtime/model_store/** -text
